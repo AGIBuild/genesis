@@ -1,0 +1,282 @@
+# UI layer: interactive setup wizard, status/version menus, prompts, and summary report.
+
+MENU_ROW_TYPES=()
+MENU_ROW_LABELS=()
+MENU_ROW_SOURCES=()
+MENU_ROW_EXTRAS=()
+MENU_ROW_CAT_IDX=()
+
+ui_reset_menu_rows() {
+  MENU_ROW_TYPES=()
+  MENU_ROW_LABELS=()
+  MENU_ROW_SOURCES=()
+  MENU_ROW_EXTRAS=()
+  MENU_ROW_CAT_IDX=()
+}
+
+ui_add_menu_row() {
+  MENU_ROW_TYPES+=("$1")
+  MENU_ROW_LABELS+=("$2")
+  MENU_ROW_SOURCES+=("$3")
+  MENU_ROW_EXTRAS+=("$4")
+  MENU_ROW_CAT_IDX+=("$5")
+}
+
+ui_print_preflight() {
+  local os_ver arch brew_state clt_state git_id
+  os_ver=$(sw_vers -productVersion 2>/dev/null || printf 'macOS')
+  arch=$(uname -m)
+  if brew_is_available; then
+    brew_state="${C_GREEN}ready${C_RESET}"
+  else
+    brew_state="${C_YELLOW}not installed${C_RESET} ${C_DIM}(https://brew.sh)${C_RESET}"
+  fi
+  if system_has_clt; then
+    clt_state="${C_GREEN}ready${C_RESET}"
+  else
+    clt_state="${C_YELLOW}not detected${C_RESET} ${C_DIM}(xcode-select --install)${C_RESET}"
+  fi
+  if git_id=$(dotfiles_git_identity_summary 2>/dev/null); then
+    git_id="${C_CYAN}${git_id}${C_RESET}"
+  else
+    git_id="${C_YELLOW}not configured${C_RESET}"
+  fi
+
+  printf '%s============================================================%s\n' "$C_BLUE_BOLD" "$C_RESET"
+  printf '%sGENESIS macOS Interactive Setup%s\n' "$C_BOLD" "$C_RESET"
+  printf '%s============================================================%s\n' "$C_BLUE_BOLD" "$C_RESET"
+  printf '  macOS:     %s%s (%s)%s\n' "$C_CYAN" "$os_ver" "$arch" "$C_RESET"
+  printf '  Homebrew:  %s\n' "$brew_state"
+  printf '  Xcode CLT: %s\n' "$clt_state"
+  printf '  Git user:  %s\n' "$git_id"
+}
+
+ui_build_auto_menu() {
+  local profile i version auto scheme p_idx avail_fn unavail_fn source_tag desc row_summary printed_header
+  ui_reset_menu_rows
+
+  for profile in "${CATALOG_PROFILE_LIST[@]}"; do
+    printed_header=false
+    for ((i = 0; i < CATALOG_COUNT; i++)); do
+      [[ ${CATALOG_PROFILES[i]} == "$profile" ]] || continue
+      catalog_has_auto "$i" || continue
+      if ! $printed_header; then
+        ui_add_menu_row group "$profile" '' '' -1
+        printed_header=true
+      fi
+
+      auto=${CATALOG_AUTOS[i]}
+      scheme=${auto%%:*}
+      case $scheme in
+        brew|cask) source_tag="$auto" ;;
+        *)         source_tag="$scheme" ;;
+      esac
+      desc=${CATALOG_DESCS[i]}
+      if [[ -n $desc ]]; then
+        row_summary="$desc [$source_tag]"
+      else
+        row_summary="$source_tag"
+      fi
+
+      p_idx=$(registry_find_provider "$scheme")
+      avail_fn=${PROV_AVAIL_FNS[p_idx]}
+      unavail_fn=${PROV_UNAVAIL_REASONS[p_idx]}
+
+      if version=$(inventory_item_version "$i"); then
+        ui_add_menu_row installed "${CATALOG_NAMES[i]}" "$row_summary" "$version" "$i"
+      elif ! "$avail_fn"; then
+        ui_add_menu_row unavailable "${CATALOG_NAMES[i]}" "$row_summary" "$("$unavail_fn")" "$i"
+      else
+        ui_add_menu_row selectable "${CATALOG_NAMES[i]}" "$row_summary" '' "$i"
+      fi
+    done
+  done
+}
+
+ui_build_official_menu() {
+  local profile i version method desc row_summary printed_header
+  ui_reset_menu_rows
+
+  for profile in "${CATALOG_PROFILE_LIST[@]}"; do
+    printed_header=false
+    for ((i = 0; i < CATALOG_COUNT; i++)); do
+      [[ ${CATALOG_PROFILES[i]} == "$profile" ]] || continue
+      catalog_has_official "$i" || continue
+      if ! $printed_header; then
+        ui_add_menu_row group "$profile" '' '' -1
+        printed_header=true
+      fi
+
+      if [[ ${CATALOG_DMGS[i]} != - ]]; then
+        method='官方 DMG'
+      else
+        method='官方下载页'
+      fi
+      desc=${CATALOG_DESCS[i]}
+      if [[ -n $desc ]]; then
+        row_summary="$desc [$method]"
+      else
+        row_summary="$method"
+      fi
+
+      if version=$(inventory_item_version "$i"); then
+        ui_add_menu_row installed "${CATALOG_NAMES[i]}" "$row_summary" "$version" "$i"
+      else
+        ui_add_menu_row selectable "${CATALOG_NAMES[i]}" "$row_summary" '' "$i"
+      fi
+    done
+  done
+}
+
+ui_build_config_menu() {
+  local c_idx g state seen_groups='|'
+  local -a groups=()
+  ui_reset_menu_rows
+  CONFIG_ACTION_KEYS=()
+
+  for ((c_idx = 0; c_idx < CFG_COUNT; c_idx++)); do
+    g=${CFG_GROUPS[c_idx]}
+    if [[ $seen_groups != *"|$g|"* ]]; then
+      seen_groups="${seen_groups}${g}|"
+      groups+=("$g")
+    fi
+  done
+
+  for g in "${groups[@]}"; do
+    ui_add_menu_row group "$g" '' '' -1
+    for ((c_idx = 0; c_idx < CFG_COUNT; c_idx++)); do
+      [[ ${CFG_GROUPS[c_idx]} == "$g" ]] || continue
+      state=$("${CFG_STATE_FNS[c_idx]}")
+      case $state in
+        unavailable:*)
+          ui_add_menu_row unavailable "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" "${state#unavailable:}" -1
+          ;;
+        template)
+          ui_add_menu_row installed "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" 'GENESIS template' -1
+          ;;
+        preserved)
+          ui_add_menu_row installed "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" 'existing file preserved' -1
+          ;;
+        configured:*)
+          ui_add_menu_row installed "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" "${state#configured:}" -1
+          ;;
+        missing)
+          ui_add_menu_row selectable "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" '' "${#CONFIG_ACTION_KEYS[@]}"
+          CONFIG_ACTION_KEYS+=("${CFG_KEYS[c_idx]}")
+          ;;
+      esac
+    done
+  done
+}
+
+ui_print_summary() {
+  printf '\n%s============================================================%s\n' "$C_BLUE_BOLD" "$C_RESET"
+  printf '%sSetup Summary%s\n' "$C_BOLD" "$C_RESET"
+  printf '%s============================================================%s\n' "$C_BLUE_BOLD" "$C_RESET"
+  printf '  Installed automatically: %s%d%s\n' "$C_GREEN" "${#SUMMARY_INSTALLED[@]}" "$C_RESET"
+  if ((${#SUMMARY_INSTALLED[@]} > 0)); then
+    local item
+    for item in "${SUMMARY_INSTALLED[@]}"; do printf '    %s✓ %s%s\n' "$C_GREEN" "$item" "$C_RESET"; done
+  fi
+  printf '  Official downloads opened: %s%d%s\n' "$C_CYAN" "${#SUMMARY_MANUAL[@]}" "$C_RESET"
+  if ((${#SUMMARY_MANUAL[@]} > 0)); then
+    local item
+    for item in "${SUMMARY_MANUAL[@]}"; do printf '    %s→ %s%s\n' "$C_CYAN" "$item" "$C_RESET"; done
+    printf '    %s(Finish installing opened apps, then run "./macos/bootstrap.sh check" to verify.)%s\n' "$C_DIM" "$C_RESET"
+  fi
+  printf '  Personalization & config: %s%s%s\n' "$C_CYAN" "$SUMMARY_DOTFILES" "$C_RESET"
+  if ((${#SUMMARY_FAILED[@]} > 0)); then
+    local item
+    printf '  %sFailed items: %d%s\n' "$C_RED" "${#SUMMARY_FAILED[@]}" "$C_RESET"
+    for item in "${SUMMARY_FAILED[@]}"; do printf '    %s! %s%s\n' "$C_RED" "$item" "$C_RESET"; done
+  fi
+}
+
+ui_run_wizard() {
+  local root_dir=$1 idx git_name git_email
+
+  [[ -t 0 ]] || {
+    printf 'GENESIS: setup requires an interactive terminal\n' >&2
+    return 1
+  }
+
+  service_reset_summary
+  service_refresh_all_inventories false
+  ui_print_preflight
+
+  printf '\n'
+  theme_section '1. Automatic installation (versions from this Mac)'
+  ui_build_auto_menu
+  tui_run_checkbox_menu
+  if ((${#SELECTED_INDICES[@]} > 0)); then
+    printf 'Selected for automatic installation:\n'
+    for idx in "${SELECTED_INDICES[@]}"; do
+      printf '  %s● %s%s %s[%s]%s\n' "$C_MAGENTA_BOLD" "${CATALOG_NAMES[idx]}" "$C_RESET" "$C_DIM" "${CATALOG_PROFILES[idx]}" "$C_RESET"
+    done
+    if tui_confirm "Install these ${#SELECTED_INDICES[@]} item(s) automatically?" true; then
+      service_install_auto_indices "${SELECTED_INDICES[@]}"
+      service_refresh_all_inventories false
+    fi
+  fi
+
+  printf '\n'
+  theme_section '2. Official downloads (finish installation yourself)'
+  ui_build_official_menu
+  tui_run_checkbox_menu
+  if ((${#SELECTED_INDICES[@]} > 0)); then
+    printf 'Selected official downloads:\n'
+    for idx in "${SELECTED_INDICES[@]}"; do
+      printf '  %s● %s%s\n' "$C_MAGENTA_BOLD" "${CATALOG_NAMES[idx]}" "$C_RESET"
+    done
+    if tui_confirm "Open official installers or download pages for these ${#SELECTED_INDICES[@]} item(s)?" true; then
+      service_open_official_indices "${SELECTED_INDICES[@]}"
+    fi
+  fi
+
+  printf '\n'
+  theme_section '3. Tool & System Personalization (existing files are never overwritten)'
+  ui_build_config_menu
+  tui_run_checkbox_menu
+  if ((${#SELECTED_INDICES[@]} > 0)); then
+    local cfg_key c_idx created_any=0
+    printf 'Selected configuration items:\n'
+    for idx in "${SELECTED_INDICES[@]}"; do
+      cfg_key=${CONFIG_ACTION_KEYS[idx]}
+      c_idx=$(registry_find_config "$cfg_key")
+      printf '  %s● %s%s\n' "$C_MAGENTA_BOLD" "${CFG_LABELS[c_idx]}" "$C_RESET"
+    done
+    if tui_confirm "Create these ${#SELECTED_INDICES[@]} missing configuration item(s)?" true; then
+      for idx in "${SELECTED_INDICES[@]}"; do
+        cfg_key=${CONFIG_ACTION_KEYS[idx]}
+        if [[ $cfg_key == git_identity ]]; then
+          printf 'Git user.name: '
+          IFS= read -r git_name || git_name=''
+          printf 'Git user.email: '
+          IFS= read -r git_email || git_email=''
+          git_name=$(catalog_trim "$git_name")
+          git_email=$(catalog_trim "$git_email")
+          if [[ -n $git_name && -n $git_email ]]; then
+            if dotfiles_write_local_git_identity "$git_name" "$git_email"; then
+              printf '%sSaved local Git identity to ~/.gitconfig.local.%s\n' "$C_GREEN" "$C_RESET"
+              created_any=$((created_any + 1))
+            else
+              SUMMARY_FAILED+=('Git local identity')
+            fi
+          else
+            printf 'Skipped local Git identity (name or email was empty).\n'
+          fi
+        else
+          if service_install_config_target "$cfg_key"; then
+            created_any=$((created_any + 1))
+          fi
+        fi
+      done
+      SUMMARY_DOTFILES="configured $created_any item(s)"
+    fi
+  else
+    SUMMARY_DOTFILES='preserved / unchanged'
+  fi
+
+  ui_print_summary
+  ((${#SUMMARY_FAILED[@]} == 0))
+}

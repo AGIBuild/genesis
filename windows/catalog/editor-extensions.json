@@ -1,0 +1,8 @@
+[
+  { "id": "ms-dotnettools.csdevkit", "editors": "vscode", "desc": "C# Dev Kit (.NET 解决方案、智能感知与调试套件)" },
+  { "id": "editorconfig.editorconfig", "editors": "all", "desc": "EditorConfig 跨编辑器代码格式规范支持" },
+  { "id": "dbaeumer.vscode-eslint", "editors": "all", "desc": "前端 JavaScript/TypeScript ESLint 静态检查" },
+  { "id": "esbenp.prettier-vscode", "editors": "all", "desc": "前端代码自动格式化工具" },
+  { "id": "eamodio.gitlens", "editors": "all", "desc": "Git 行级 Blame 与提交历史增强" },
+  { "id": "ms-azuretools.vscode-containers", "editors": "all", "desc": "容器与 Dockerfile / Compose 开发支持" }
+]

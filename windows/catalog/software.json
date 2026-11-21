@@ -1,0 +1,293 @@
+[
+  {
+    "id": "git",
+    "name": "Git",
+    "profile": "base",
+    "winget": "Git.Git",
+    "detectName": "^Git\\b",
+    "desc": "分布式版本控制系统"
+  },
+  {
+    "id": "ripgrep",
+    "name": "ripgrep",
+    "profile": "base",
+    "winget": "BurntSushi.ripgrep.MSVC",
+    "desc": "极速代码全文正则搜索命令行工具"
+  },
+  {
+    "id": "dotnet-sdk",
+    "name": ".NET SDK",
+    "profile": "dotnet",
+    "winget": "Microsoft.DotNet.SDK.*",
+    "dotnetSdk": "any",
+    "officialUrl": "https://dotnet.microsoft.com/download",
+    "desc": "跨平台 .NET 核心编译与运行时"
+  },
+  {
+    "id": "visualstudio",
+    "name": "Visual Studio Professional",
+    "profile": "dotnet",
+    "winget": "Microsoft.VisualStudio.Professional",
+    "detectName": "^Visual Studio Professional\\b",
+    "officialUrl": "https://visualstudio.microsoft.com/downloads/",
+    "desc": "Windows 专业级 .NET 调试、性能剖析与桌面开发 IDE"
+  },
+  {
+    "id": "ilspy",
+    "name": "ILSpy",
+    "profile": "dotnet",
+    "winget": "icsharpcode.ILSpy",
+    "detectName": "ILSpy",
+    "officialUrl": "https://github.com/icsharpcode/ILSpy/releases",
+    "desc": "开源 .NET 程序集与 NuGet 包反编译查看器"
+  },
+  {
+    "id": "dotnet-ef",
+    "name": "dotnet-ef",
+    "profile": "dotnet",
+    "dotnetTool": "dotnet-ef",
+    "desc": "Entity Framework Core 数据库迁移与脚手架工具"
+  },
+  {
+    "id": "dotnet-outdated",
+    "name": "dotnet-outdated-tool",
+    "profile": "dotnet",
+    "dotnetTool": "dotnet-outdated-tool",
+    "desc": "一键扫描与升级解决方案中过期 NuGet 包"
+  },
+  {
+    "id": "dotnet-counters",
+    "name": "dotnet-counters",
+    "profile": "dotnet",
+    "dotnetTool": "dotnet-counters",
+    "desc": ".NET 进程 CPU、GC 与线程池实时性能监控工具"
+  },
+  {
+    "id": "dotnet-trace",
+    "name": "dotnet-trace",
+    "profile": "dotnet",
+    "dotnetTool": "dotnet-trace",
+    "desc": ".NET 运行时性能追踪与火焰图采样采集工具"
+  },
+  {
+    "id": "dotnet-dump",
+    "name": "dotnet-dump",
+    "profile": "dotnet",
+    "dotnetTool": "dotnet-dump",
+    "desc": ".NET 进程内存转储采集与泄漏分析工具"
+  },
+  {
+    "id": "copilot-cli",
+    "name": "GitHub Copilot CLI",
+    "profile": "ai",
+    "winget": "GitHub.Copilot",
+    "detectCmd": "copilot",
+    "officialUrl": "https://github.com/github/copilot-cli/releases",
+    "desc": "终端原生 GitHub Copilot 编程智能体"
+  },
+  {
+    "id": "cursor",
+    "name": "Cursor",
+    "profile": "ai",
+    "winget": "Anysphere.Cursor",
+    "detectName": "^Cursor",
+    "officialUrl": "https://www.cursor.com/downloads",
+    "desc": "AI 原生代码编辑器"
+  },
+  {
+    "id": "cursor-cli",
+    "name": "Cursor CLI",
+    "profile": "ai",
+    "detectCmd": "cursor-agent",
+    "officialUrl": "https://cursor.com/docs/cli/installation",
+    "desc": "Cursor 命令行编程智能体 (cursor-agent)"
+  },
+  {
+    "id": "deepseek-harness",
+    "name": "DeepSeek Harness",
+    "profile": "ai",
+    "winget": "DeepSeek.DeepSeekHarnessDesktop",
+    "detectName": "DeepSeek Harness",
+    "officialUrl": "https://www.deepseek.com/harness/",
+    "desc": "插件化 AI Agent 桌面工作台"
+  },
+  {
+    "id": "bionic",
+    "name": "Bionic",
+    "profile": "ai",
+    "winget": "ElementLabs.Bionic",
+    "detectName": "^Bionic",
+    "officialUrl": "https://lmstudio.ai/",
+    "desc": "LM Studio 出品的本地与开源模型 AI Agent 桌面端"
+  },
+  {
+    "id": "node",
+    "name": "Node.js",
+    "profile": "dev",
+    "winget": "OpenJS.NodeJS",
+    "detectName": "^Node\\.js",
+    "officialUrl": "https://nodejs.org/en/download",
+    "desc": "前端工程化与 JavaScript 服务端运行时"
+  },
+  {
+    "id": "pnpm",
+    "name": "pnpm",
+    "profile": "dev",
+    "winget": "pnpm.pnpm",
+    "detectName": "^pnpm$",
+    "officialUrl": "https://pnpm.io/installation",
+    "desc": "高速省磁盘空间的现代前端 Monorepo 包管理器"
+  },
+  {
+    "id": "vscode",
+    "name": "Visual Studio Code",
+    "profile": "dev",
+    "winget": "Microsoft.VisualStudioCode",
+    "detectName": "Visual Studio Code",
+    "officialUrl": "https://code.visualstudio.com/Download",
+    "desc": "轻量全能的主力代码编辑器"
+  },
+  {
+    "id": "dbeaver",
+    "name": "DBeaver Community",
+    "profile": "dev",
+    "winget": "DBeaver.DBeaver.Community",
+    "detectName": "^DBeaver",
+    "officialUrl": "https://dbeaver.io/download/",
+    "desc": "免费全能的跨平台多数据库图形管理客户端"
+  },
+  {
+    "id": "bruno",
+    "name": "Bruno",
+    "profile": "dev",
+    "winget": "Bruno.Bruno",
+    "detectName": "^Bruno",
+    "officialUrl": "https://www.usebruno.com/downloads",
+    "desc": "纯本地文件存储、对 Git 友好的开源 API 调试工具"
+  },
+  {
+    "id": "gh",
+    "name": "GitHub CLI",
+    "profile": "dev",
+    "winget": "GitHub.cli",
+    "detectName": "^GitHub CLI",
+    "officialUrl": "https://cli.github.com/",
+    "desc": "终端查看/创建 PR、Issue 与排查 GitHub Actions"
+  },
+  {
+    "id": "windows-terminal",
+    "name": "Windows Terminal",
+    "profile": "dev",
+    "winget": "Microsoft.WindowsTerminal",
+    "detectName": "Windows Terminal",
+    "officialUrl": "https://aka.ms/terminal",
+    "desc": "支持多标签、分屏与 GPU 加速的现代 Windows 终端"
+  },
+  {
+    "id": "nerd-font",
+    "name": "JetBrainsMono Nerd Font",
+    "profile": "dev",
+    "winget": "DEVCOM.JetBrainsMonoNerdFont",
+    "detectFont": "JetBrainsMono*NerdFont*",
+    "officialUrl": "https://www.nerdfonts.com/font-downloads",
+    "desc": "支持终端图标与代码连字的编程等宽字体"
+  },
+  {
+    "id": "pwsh",
+    "name": "PowerShell",
+    "profile": "dev",
+    "winget": "Microsoft.PowerShell",
+    "detectName": "^PowerShell\\b",
+    "desc": "跨平台现代 PowerShell 命令行与脚本环境"
+  },
+  {
+    "id": "beyond-compare",
+    "name": "Beyond Compare",
+    "profile": "dev",
+    "winget": "ScooterSoftware.BeyondCompare.*",
+    "detectName": "^Beyond Compare",
+    "officialUrl": "https://www.scootersoftware.com/download",
+    "desc": "强大的文件夹同步对比与三方代码合并工具"
+  },
+  {
+    "id": "ffmpeg",
+    "name": "FFmpeg",
+    "profile": "dev",
+    "winget": "Gyan.FFmpeg",
+    "detectCmd": "ffmpeg",
+    "officialUrl": "https://ffmpeg.org/download.html",
+    "desc": "全能音视频转码、剪辑、录制与流媒体处理工具"
+  },
+  {
+    "id": "yt-dlp",
+    "name": "yt-dlp",
+    "profile": "dev",
+    "winget": "yt-dlp.yt-dlp",
+    "detectCmd": "yt-dlp",
+    "officialUrl": "https://github.com/yt-dlp/yt-dlp/releases",
+    "desc": "命令行在线音视频与字幕高清下载提取工具"
+  },
+  {
+    "id": "jq",
+    "name": "jq",
+    "profile": "dev",
+    "winget": "jqlang.jq",
+    "desc": "命令行 JSON 解析、过滤与格式化利器"
+  },
+  {
+    "id": "fzf",
+    "name": "fzf",
+    "profile": "dev",
+    "winget": "junegunn.fzf",
+    "desc": "终端交互式历史命令与文件模糊搜索神器"
+  },
+  {
+    "id": "fd",
+    "name": "fd",
+    "profile": "dev",
+    "winget": "sharkdp.fd",
+    "desc": "语法直观、极速高亮的文件查找替代工具"
+  },
+  {
+    "id": "bat",
+    "name": "bat",
+    "profile": "dev",
+    "winget": "sharkdp.bat",
+    "desc": "带语法高亮、行号与 Git 变更提示的 cat 增强工具"
+  },
+  {
+    "id": "1password",
+    "name": "1Password",
+    "profile": "personal",
+    "winget": "AgileBits.1Password",
+    "detectName": "^1Password",
+    "officialUrl": "https://1password.com/downloads",
+    "desc": "跨平台密码、Passkey 与 SSH 密钥安全管理器"
+  },
+  {
+    "id": "powertoys",
+    "name": "Microsoft PowerToys",
+    "profile": "personal",
+    "winget": "Microsoft.PowerToys",
+    "detectName": "PowerToys",
+    "officialUrl": "https://learn.microsoft.com/windows/powertoys/install",
+    "desc": "微软官方窗口分屏、全局启动器与系统增强套件"
+  },
+  {
+    "id": "chrome",
+    "name": "Google Chrome",
+    "profile": "personal",
+    "winget": "Google.Chrome",
+    "detectName": "^Google Chrome$",
+    "officialUrl": "https://www.google.com/chrome/",
+    "desc": "主力前端调试与日常网页浏览器"
+  },
+  {
+    "id": "netease-music",
+    "name": "网易云音乐",
+    "profile": "personal",
+    "detectName": "网易云音乐|CloudMusic",
+    "officialUrl": "https://music.163.com/#/download",
+    "desc": "在线音乐流媒体与歌单桌面客户端"
+  }
+]

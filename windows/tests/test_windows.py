@@ -1,0 +1,313 @@
+import os
+from pathlib import Path
+import pty
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+def find_pwsh():
+    existing = shutil.which("pwsh")
+    if existing:
+        return existing, None
+    cache_dir = Path(tempfile.mkdtemp(prefix="genesis-pwsh-test-"))
+    tarball = cache_dir / "pwsh.tgz"
+    url = "https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/powershell-7.7.0-osx-arm64.tar.gz"
+    subprocess.run(["curl", "-fsSL", "--max-time", "120", url, "-o", str(tarball)], check=True)
+    subprocess.run(["tar", "-xzf", str(tarball), "-C", str(cache_dir)], check=True)
+    pwsh = cache_dir / "pwsh"
+    pwsh.chmod(0o755)
+    return str(pwsh), cache_dir
+
+
+class WindowsSetupTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pwsh, cls._cleanup_dir = find_pwsh()
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._cleanup_dir is not None:
+            shutil.rmtree(cls._cleanup_dir, ignore_errors=True)
+
+    def run_ps(self, script, status=0):
+        with tempfile.TemporaryDirectory(prefix="genesis-win-home-") as temp_home:
+            env = dict(os.environ, HOME=temp_home, USERPROFILE=temp_home, POWERSHELL_TELEMETRY_OPTOUT="1")
+            master, slave = pty.openpty()
+            try:
+                proc = subprocess.run(
+                    [self.pwsh, "-NoLogo", "-NoProfile", "-Command", script],
+                    cwd=Path(__file__).resolve().parents[2],
+                    env=env,
+                    stdin=slave,
+                    capture_output=True,
+                    text=True,
+                    timeout=25,
+                )
+                self.assertEqual(proc.returncode, status, proc.stdout + proc.stderr)
+                return proc.stdout + proc.stderr
+            finally:
+                os.close(slave)
+                os.close(master)
+
+    def test_domain_catalog_and_channel_rules(self):
+        # 1. Dependency Rule guard: Registry, Domain, and UseCases must contain zero Write-Host or UI Theme calls!
+        win_dir = Path(__file__).resolve().parents[1]
+        for rel in ("lib/Registry.ps1", "lib/Domain.ps1", "lib/UseCases.ps1"):
+            content = (win_dir / rel).read_text()
+            self.assertNotIn("Write-Host", content, f"Direct console I/O leaked into {rel}")
+            self.assertNotIn("Get-GenesisTheme", content, f"UI Theme dependency leaked into {rel}")
+
+        out = self.run_ps(r'''
+$ErrorActionPreference = 'Stop'
+. ./windows/lib/Registry.ps1
+. ./windows/lib/Domain.ps1
+. ./windows/lib/UseCases.ps1
+. ./windows/lib/Adapters.ps1
+. ./windows/lib/ConsoleUI.ps1
+Reset-GenesisRegistries
+Register-GenesisConsolePresenter
+Register-GenesisDefaultWindowsPlugins -ScriptRoot (Resolve-Path ./windows).Path
+
+$cat = Read-GenesisCatalog -Path ./windows/catalog/software.json
+$profiles = Get-GenesisCatalogProfiles -Catalog $cat
+if (($profiles -join ',') -ne 'base,dotnet,ai,dev,personal') { throw "Unexpected profiles: $profiles" }
+$selected = Select-GenesisCatalogItems -Catalog $cat -OnlyIds @('git,dotnet-sdk,visualstudio,dotnet-ef,copilot-cli,cursor,cursor-cli,deepseek-harness,bionic,beyond-compare,ffmpeg,yt-dlp,1password,chrome')
+if (($selected.Id -join ',') -ne 'git,dotnet-sdk,visualstudio,dotnet-ef,copilot-cli,cursor,cursor-cli,deepseek-harness,bionic,beyond-compare,ffmpeg,yt-dlp,1password,chrome') { throw 'OnlyIds selection failed' }
+if ((Resolve-GenesisInstallChannel -Item $selected[3] -AppSource 'Winget') -ne 'dotnet-tool') { throw 'Expected dotnet-tool channel' }
+if ((Resolve-GenesisInstallChannel -Item $selected[6] -AppSource 'Winget') -ne 'website') { throw 'Expected website channel for cursor-cli on Windows' }
+$chrome = $selected[13]
+if ((Resolve-GenesisInstallChannel -Item $chrome -AppSource 'Winget') -ne 'winget') { throw 'Expected winget channel' }
+if ((Resolve-GenesisInstallChannel -Item $chrome -AppSource 'Official') -ne 'website') { throw 'Expected website channel' }
+
+# Verify Open/Closed Principle: register a custom 'scoop' provider & detector without touching Domain/UseCases/UI!
+$scoopInstalled = @{}
+Register-GenesisProvider -Name 'scoop' -ItemProperty 'scoop' -Priority 15 `
+    -TestAvailable { $true } -UnavailableReason 'Scoop missing' `
+    -ValidateSpec { param($Spec, $Id, $Path) if ($Spec -notmatch '^[a-z0-9_-]+$') { throw 'Bad scoop spec' } } `
+    -FormatMenuTag { param($Spec) "scoop:$Spec" } `
+    -FormatCliDetail { param($Spec) "Scoop: $Spec" } `
+    -InstallItem { param($Item) $scoopInstalled[$Item.scoop] = '0.25.0'; return $true }
+Register-GenesisDetector -Name 'scoop-det' -Order 25 -DetectVersion {
+    param($Item, $Ctx)
+    if ($Item.PSObject.Properties['scoop'] -and $scoopInstalled.ContainsKey($Item.scoop)) {
+        return $scoopInstalled[$Item.scoop]
+    }
+    return $null
+}
+$tmpPluginCat = Join-Path ([IO.Path]::GetTempPath()) ("plugin-cat-" + [Guid]::NewGuid().ToString('N') + ".json")
+try {
+    '[{"id":"lazygit","name":"Lazygit","profile":"dev","scoop":"lazygit","desc":"Git TUI"}]' | Set-Content -LiteralPath $tmpPluginCat -Encoding UTF8
+    $pItems = Read-GenesisCatalog -Path $tmpPluginCat
+    if (-not (Invoke-GenesisCliRun -Action 'Install' -Items $pItems -ScriptRoot (Resolve-Path ./windows).Path)) { throw 'Scoop plugin install failed' }
+    if (-not (Invoke-GenesisCliRun -Action 'Check' -Items $pItems -ScriptRoot (Resolve-Path ./windows).Path)) { throw 'Scoop plugin check failed' }
+} finally {
+    Remove-Item -LiteralPath $tmpPluginCat -Force -ErrorAction SilentlyContinue
+}
+
+# Verify Domain rejects hardcoded versions in WinGet IDs!
+$tmpBad = Join-Path ([IO.Path]::GetTempPath()) ("bad-cat-" + [Guid]::NewGuid().ToString('N') + ".json")
+try {
+    '[{"id":"bad","name":"Bad","profile":"dev","winget":"Microsoft.DotNet.SDK.10"}]' | Set-Content -LiteralPath $tmpBad -Encoding UTF8
+    $threw = $false
+    try { Read-GenesisCatalog -Path $tmpBad } catch { $threw = $_.Exception.Message -like '*Hardcoded version*' }
+    if (-not $threw) { throw 'Expected hardcoded version WinGet ID to be rejected' }
+} finally {
+    Remove-Item -LiteralPath $tmpBad -Force -ErrorAction SilentlyContinue
+}
+Write-Output 'Domain & OCP plugin tests passed'
+''')
+        self.assertIn("Domain & OCP plugin tests passed", out)
+
+    def test_winget_export_versions_arrow_space_tui_colors_and_fault_isolation(self):
+        out = self.run_ps(r'''
+$ErrorActionPreference = 'Stop'
+$env:GENESIS_FORCE_COLOR = '1'
+Remove-Item Env:NO_COLOR -ErrorAction SilentlyContinue
+$tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("genesis-win-test-" + [Guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($tempRoot)
+try {
+    $PROFILE = [pscustomobject]@{ CurrentUserAllHosts = Join-Path $tempRoot 'Profile.ps1' }
+    $installed = @{ 'Git.Git' = '2.47.1' }
+    $dotnetSdks = [Collections.Generic.List[string]]::new()
+    $dotnetTools = @{}
+    $calls = [Collections.Generic.List[string]]::new()
+    $keys = [Collections.Generic.Queue[string]]::new()
+    $answers = [Collections.Generic.Queue[string]]::new()
+
+    function Get-Command {
+        param($Name, $CommandType)
+        if ($Name -eq 'winget.exe') {
+            return [pscustomobject]@{ Source = {
+                $verb = $args[0]
+                switch ($verb) {
+                    'source' {
+                        $calls.Add('source:update')
+                        $global:LASTEXITCODE = 0
+                    }
+                    'search' {
+                        $baseId = $args[[Array]::IndexOf($args, '--id') + 1]
+                        $global:LASTEXITCODE = 0
+                        if ($baseId -eq 'Microsoft.DotNet.SDK') {
+                            return @(
+                                'Name                  Id                            Version',
+                                '.NET SDK 10           Microsoft.DotNet.SDK.10       10.0.404',
+                                '.NET SDK 11           Microsoft.DotNet.SDK.11       11.0.100',
+                                '.NET SDK Preview      Microsoft.DotNet.SDK.Preview  12.0.100-preview.1'
+                            )
+                        }
+                        if ($baseId -eq 'ScooterSoftware.BeyondCompare') {
+                            return @(
+                                'Beyond Compare 4  ScooterSoftware.BeyondCompare.4  4.4.7',
+                                'Beyond Compare 5  ScooterSoftware.BeyondCompare.5  5.2.8'
+                            )
+                        }
+                        return @()
+                    }
+                    'export' {
+                        $outIdx = [Array]::IndexOf($args, '--output') + 1
+                        $outFile = $args[$outIdx]
+                        $pkgs = @(foreach ($k in $installed.Keys) {
+                            @{ PackageIdentifier = $k; Version = $installed[$k] }
+                        })
+                        @{ Sources = @(@{ Packages = $pkgs }) } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $outFile -Encoding UTF8
+                        $global:LASTEXITCODE = 0
+                    }
+                    'install' {
+                        $id = $args[[Array]::IndexOf($args, '--id') + 1]
+                        $calls.Add("install:$id")
+                        if ($id -eq 'BurntSushi.ripgrep.MSVC' -and $failRipgrep) {
+                            $global:LASTEXITCODE = 1
+                        } else {
+                            $installed[$id] = '131.0.1'
+                            if ($id -eq 'Microsoft.DotNet.SDK.11') {
+                                $dotnetSdks.Add('11.0.100 [C:\Program Files\dotnet\sdk]')
+                            }
+                            $global:LASTEXITCODE = 0
+                        }
+                    }
+                    default { throw "Unexpected winget verb: $verb" }
+                }
+            } }
+        }
+        if ($Name -in @('dotnet.exe', 'dotnet') -and $dotnetSdks.Count -gt 0) {
+            return [pscustomobject]@{ Source = {
+                if ($args[0] -eq '--list-sdks') {
+                    $global:LASTEXITCODE = 0
+                    return $dotnetSdks.ToArray()
+                }
+                if (($args -join ' ') -eq 'tool list --global') {
+                    $global:LASTEXITCODE = 0
+                    $lines = @('包 ID      版本      命令', '-----------------------------------')
+                    foreach ($tk in $dotnetTools.Keys) {
+                        $lines += "$tk    $($dotnetTools[$tk])    $tk"
+                    }
+                    return $lines
+                }
+                if ($args[0] -eq 'tool' -and $args[1] -eq 'install' -and $args[2] -eq '--global') {
+                    $tid = $args[3]
+                    $calls.Add("dotnet-tool:$tid")
+                    $dotnetTools[$tid] = '10.0.1'
+                    $global:LASTEXITCODE = 0
+                    return
+                }
+                throw "Unexpected dotnet args: $args"
+            } }
+        }
+        return $null
+    }
+    function Start-Process {
+        param($FilePath)
+        $calls.Add("open:$FilePath")
+    }
+    function Read-Host {
+        param($Prompt)
+        if ($answers.Count -eq 0) { throw "No answer queued for prompt: $Prompt" }
+        return $answers.Dequeue()
+    }
+
+    # 1. Fault isolation during CLI Install: ripgrep fails, vscode still installs!
+    $failRipgrep = $true
+    & ./windows/Setup.ps1 -Action Install -Only ripgrep,vscode
+    if ($LASTEXITCODE -ne 1) { throw 'Expected exit code 1 on partial failure' }
+    if (-not $installed.ContainsKey('Microsoft.VisualStudioCode')) { throw 'Fault isolation failed: vscode was not installed' }
+
+    # 1.5. Single-pass install of .NET SDK (.*) + Beyond Compare (.*) + dotnet-ef dynamically picks latest major (SDK.11 & BC.5, ignoring Preview)!
+    $failRipgrep = $false
+    $calls.Clear()
+    & ./windows/Setup.ps1 -Action Install -Only dotnet-sdk,beyond-compare,dotnet-ef
+    if ($LASTEXITCODE -ne 0) { throw 'Expected single-pass dynamic latest install to succeed' }
+    if ($calls -notcontains 'source:update') { throw 'Expected winget source update before install' }
+    if ($calls -notcontains 'install:Microsoft.DotNet.SDK.11') { throw "Expected dynamic resolution to Microsoft.DotNet.SDK.11: $calls" }
+    if ($calls -notcontains 'install:ScooterSoftware.BeyondCompare.5') { throw "Expected dynamic resolution to ScooterSoftware.BeyondCompare.5: $calls" }
+    if (-not $dotnetTools.ContainsKey('dotnet-ef')) { throw 'dotnet-ef was not installed after SDK' }
+
+    # 2. Interactive Arrow + Space TUI Setup wizard (with compact test catalog slice):
+    $calls.Clear()
+    . ./windows/lib/Registry.ps1
+    . ./windows/lib/Domain.ps1
+    . ./windows/lib/UseCases.ps1
+    . ./windows/lib/Adapters.ps1
+    . ./windows/lib/ConsoleUI.ps1
+    Reset-GenesisRegistries
+    Register-GenesisConsolePresenter
+    Register-GenesisDefaultWindowsPlugins -ScriptRoot (Resolve-Path ./windows).Path
+
+    function Read-GenesisKeyPress {
+        if ($keys.Count -eq 0) { throw 'No key queued' }
+        return $keys.Dequeue()
+    }
+
+    foreach ($k in @(
+        'UP', 'SPACE', 'ENTER',
+        'UP', 'SPACE', 'ENTER',
+        'SPACE', 'ENTER'
+    )) {
+        $keys.Enqueue($k)
+    }
+    foreach ($a in @('', 'y', '')) {
+        $answers.Enqueue($a)
+    }
+
+    # UP from index 0 wraps to the last selectable item: Chrome in Phase 1, NetEase Music in Phase 2!
+    $cat = Read-GenesisCatalog -Path ./windows/catalog/software.json
+    $ok = Invoke-GenesisSetupWizard -Catalog $cat -ScriptRoot (Resolve-Path ./windows).Path
+    if (-not $ok) { throw 'Wizard reported unexpected failure' }
+    if ($calls -notcontains 'install:Google.Chrome') { throw "Missing Chrome install: $calls" }
+    if ($calls -notcontains 'open:https://music.163.com/#/download') { throw "Missing NetEase Music website open: $calls" }
+    if (-not (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { throw 'Profile was not created' }
+
+    # 3. Existing custom profile is preserved on rerun, and Windows Personalization modules work non-destructively:
+    Set-Content -LiteralPath $PROFILE.CurrentUserAllHosts -Value '# Custom user profile'
+    $global:LASTEXITCODE = 0
+    & ./windows/Setup.ps1 -Action Install -Only git -ConfigureShell -Personalize ps_readline,ps_history,ps_fzf_aliases,dotnet_env,pnpm_shortcuts
+    if ($LASTEXITCODE -ne 0) { throw 'Expected Windows personalization install to succeed' }
+    $profContent = Get-Content -LiteralPath $PROFILE.CurrentUserAllHosts -Raw
+    if (-not $profContent.StartsWith('# Custom user profile')) {
+        throw 'Custom profile prefix was overwritten'
+    }
+    $pwshModDir = Join-Path $HOME '.config\genesis\pwsh.d'
+    foreach ($modFile in @('10-psreadline.ps1', '15-history.ps1', '20-fzf-aliases.ps1', '30-dotnet-env.ps1', '40-pnpm.ps1')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $pwshModDir $modFile) -PathType Leaf)) {
+            throw "Missing generated PowerShell personalization module: $modFile"
+        }
+    }
+    & ./windows/Setup.ps1 -Action Check -Only git -Personalize ps_readline,ps_history,ps_fzf_aliases,dotnet_env,pnpm_shortcuts
+    if ($LASTEXITCODE -ne 0) { throw 'Expected Windows personalization check to pass' }
+    Write-Output 'Windows Clean Architecture TUI tests passed'
+} finally {
+    Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+''')
+        self.assertIn("Windows Clean Architecture TUI tests passed", out)
+        # Verify distinct ANSI colors: green installed, cyan version, yellow not installed, bold magenta selected
+        self.assertIn("\x1b[32minstalled\x1b[0m", out)
+        self.assertIn("\x1b[36m2.47.1\x1b[0m", out)
+        self.assertIn("\x1b[33mnot installed\x1b[0m", out)
+        self.assertIn("\x1b[1;35m[●]\x1b[0m", out)
+        self.assertIn("Google Chrome", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

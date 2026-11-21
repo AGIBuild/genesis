@@ -1,0 +1,306 @@
+# Use-case layer: pure application orchestration (zero ANSI / zero direct console I/O / zero UI dependencies).
+# Depends only on Domain & Port Registries; all output is emitted as structured events via Publish-GenesisEvent.
+
+function New-GenesisSummary {
+    return [pscustomobject]@{
+        Installed = [Collections.Generic.List[string]]::new()
+        Already   = [Collections.Generic.List[string]]::new()
+        Manual    = [Collections.Generic.List[string]]::new()
+        Failed    = [Collections.Generic.List[string]]::new()
+        Profile   = 'skipped'
+    }
+}
+
+function Get-GenesisInventorySnapshot {
+    param(
+        [Parameter(Mandatory)][object[]]$Items,
+        $WinGetSource = $null,
+        $DotNetSource = $null
+    )
+
+    $wingetIds = @($Items | Where-Object { $_.WinGet } | ForEach-Object { $_.WinGet })
+    $wingetMap = @{}
+    if ($WinGetSource -and $wingetIds.Count -gt 0) {
+        $wingetMap = Get-WinGetInstalledVersions -WinGetSource $WinGetSource -PackageIds $wingetIds
+    }
+    $dotnetInv = Get-DotNetInventory -DotNetSource $DotNetSource
+    $registryApps = @(Get-WindowsRegistryAppMap)
+
+    $ctx = [pscustomobject]@{
+        WinGetMap    = $wingetMap
+        DotNet       = $dotnetInv
+        RegistryApps = $registryApps
+    }
+
+    $detectors = @(Get-GenesisDetectors)
+    $statusById = @{}
+    foreach ($item in $Items) {
+        $ver = $null
+        foreach ($det in $detectors) {
+            $ver = & $det.DetectVersion $item $ctx
+            if ($ver) { break }
+        }
+        $statusById[$item.Id] = $ver
+    }
+    return $statusById
+}
+
+function Invoke-GenesisAutoInstall {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Items,
+        [Parameter(Mandatory)]$Summary
+    )
+
+    if ($Items.Count -eq 0) { return }
+
+    $providers = @(Get-GenesisProviders)
+    $ordered = [Collections.Generic.List[object]]::new()
+    foreach ($prov in $providers) {
+        foreach ($it in @($Items | Where-Object { $_.AutoProvider -eq $prov.Name })) {
+            $ordered.Add($it)
+        }
+    }
+
+    $total = $ordered.Count
+    $step = 0
+    Publish-GenesisEvent -EventName 'BatchPlanInit' -Payload @{ Items = $ordered.ToArray() }
+
+    try {
+        foreach ($prov in $providers) {
+            $group = @($Items | Where-Object { $_.AutoProvider -eq $prov.Name })
+            if ($group.Count -eq 0) { continue }
+
+            if (-not (& $prov.TestAvailable)) {
+                foreach ($item in $group) {
+                    $step++
+                    Publish-GenesisEvent -EventName 'InstallStepFailed' -Payload @{
+                        Step = $step; Total = $total; Name = $item.Name; Reason = $prov.UnavailableReason; Elapsed = '0s'
+                    }
+                    $Summary.Failed.Add("$($item.Name) ($($prov.UnavailableReason))")
+                }
+                continue
+            }
+
+            if ($prov.SyncIndex) {
+                & $prov.SyncIndex
+            }
+
+            foreach ($item in $group) {
+                $step++
+                $sw = [Diagnostics.Stopwatch]::StartNew()
+                Publish-GenesisEvent -EventName 'InstallStepStart' -Payload @{
+                    Step = $step; Total = $total; Name = $item.Name; Detail = "$($prov.Name):$($item.AutoSpec)"
+                }
+                try {
+                    if (& $prov.InstallItem $item) {
+                        $sw.Stop()
+                        $elapsed = "$([int]$sw.Elapsed.TotalSeconds)s"
+                        $wg = Find-WinGetCommand
+                        $dn = Find-DotNetCommand
+                        $snap = Get-GenesisInventorySnapshot -Items @($item) -WinGetSource $wg -DotNetSource $dn
+                        $ver = if ($snap[$item.Id]) { $snap[$item.Id] } else { 'installed' }
+                        $Summary.Installed.Add($item.Name)
+                        Publish-GenesisEvent -EventName 'InstallStepDone' -Payload @{
+                            Step = $step; Total = $total; Name = $item.Name; Version = $ver; Elapsed = $elapsed
+                        }
+                    } else {
+                        $sw.Stop()
+                        $elapsed = "$([int]$sw.Elapsed.TotalSeconds)s"
+                        Publish-GenesisEvent -EventName 'InstallStepFailed' -Payload @{
+                            Step = $step; Total = $total; Name = $item.Name; Reason = "$($prov.Name) install failed"; Elapsed = $elapsed
+                        }
+                        $Summary.Failed.Add($item.Name)
+                    }
+                } catch {
+                    $sw.Stop()
+                    $elapsed = "$([int]$sw.Elapsed.TotalSeconds)s"
+                    Publish-GenesisEvent -EventName 'InstallStepFailed' -Payload @{
+                        Step = $step; Total = $total; Name = $item.Name; Reason = $_.Exception.Message; Elapsed = $elapsed
+                    }
+                    $Summary.Failed.Add($item.Name)
+                }
+            }
+
+            if ($prov.PostGroupRefresh) {
+                & $prov.PostGroupRefresh
+            }
+        }
+    } finally {
+        Publish-GenesisEvent -EventName 'BatchPlanFinish' -Payload @{}
+    }
+}
+
+function Invoke-GenesisOfficialInstall {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Items,
+        [Parameter(Mandatory)]$Summary
+    )
+
+    foreach ($item in $Items) {
+        try {
+            if ($item.InstallerUrl) {
+                $file = Start-OfficialWindowsInstaller -Id $item.Id -InstallerUrl $item.InstallerUrl
+                Publish-GenesisEvent -EventName 'InstallerOpened' -Payload @{ Name = $item.Name; File = $file }
+                $Summary.Manual.Add("$($item.Name) (installer)")
+            } else {
+                Open-OfficialWebPage -Url $item.OfficialUrl
+                Publish-GenesisEvent -EventName 'WebsiteOpened' -Payload @{ Name = $item.Name; Url = $item.OfficialUrl }
+                $Summary.Manual.Add("$($item.Name) (website)")
+            }
+        } catch {
+            Publish-GenesisEvent -EventName 'Warning' -Payload @{
+                Message = "Failed to open official download for $($item.Name); fallback URL: $($item.OfficialUrl)"
+            }
+            $Summary.Failed.Add("$($item.Name) (official download)")
+        }
+    }
+}
+
+function Invoke-GenesisShellProfile {
+    param(
+        [Parameter(Mandatory)][ValidateSet('Plan', 'Install', 'Check')][string]$Mode,
+        [Parameter(Mandatory)][string]$ScriptRoot,
+        [Parameter(Mandatory)]$Summary,
+        [string[]]$PersonalizeKeys = @(),
+        [bool]$IncludeCoreProfile = $true
+    )
+
+    $requested = [Collections.Generic.List[string]]::new()
+    $selectAll = $false
+    foreach ($rawKey in $PersonalizeKeys) {
+        foreach ($part in ($rawKey -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })) {
+            if ($part -eq 'all') { $selectAll = $true }
+            elseif (-not $requested.Contains($part)) { $requested.Add($part) }
+        }
+    }
+
+    $allConfigs = @(Get-GenesisConfigTargets)
+    foreach ($req in $requested) {
+        if (-not ($allConfigs | Where-Object { $_.Key -eq $req })) {
+            throw "Unknown personalization key '$req'."
+        }
+    }
+
+    $targets = @(foreach ($cfg in $allConfigs) {
+        if (-not $cfg.InteractiveOnly -and $IncludeCoreProfile) { $cfg; continue }
+        if ($selectAll -and $cfg.Key -ne 'git_identity') { $cfg; continue }
+        if ($requested.Contains($cfg.Key)) { $cfg; continue }
+    })
+
+    $ok = $true
+    foreach ($cfg in $targets) {
+        $state = [string](& $cfg.GetState)
+        if ($state.StartsWith('unavailable:')) {
+            if ($cfg.Key -eq 'profile' -and -not $PROFILE.CurrentUserAllHosts) {
+                throw 'The current PowerShell host does not provide a user profile path.'
+            }
+            Publish-GenesisEvent -EventName 'ConfigStatus' -Payload @{ Status = 'skipped'; Label = $cfg.Label; Note = $state.Substring(12) }
+            continue
+        }
+
+        if ($cfg.Key -eq 'profile') { $Summary.Profile = $state }
+        if ($state -eq 'template') {
+            Publish-GenesisEvent -EventName 'ConfigStatus' -Payload @{ Status = 'template'; Label = $cfg.Label; Note = '' }
+        } elseif ($state -eq 'preserved') {
+            Publish-GenesisEvent -EventName 'ConfigStatus' -Payload @{ Status = 'preserved'; Label = $cfg.Label; Note = '' }
+        } elseif ($state.StartsWith('configured:')) {
+            Publish-GenesisEvent -EventName 'ConfigStatus' -Payload @{ Status = 'configured'; Label = $cfg.Label; Note = $state.Substring(11) }
+        } elseif ($state -eq 'missing') {
+            if ($Mode -eq 'Install' -and $cfg.ApplyIfMissing) {
+                $createdLabel = & $cfg.ApplyIfMissing
+                Publish-GenesisEvent -EventName 'ConfigStatus' -Payload @{ Status = 'created'; Label = $createdLabel; Note = '' }
+                if ($cfg.Key -eq 'profile') { $Summary.Profile = 'created' }
+            } else {
+                $note = if ($cfg.Key -eq 'profile') { $PROFILE.CurrentUserAllHosts } else { $cfg.Description }
+                Publish-GenesisEvent -EventName 'ConfigStatus' -Payload @{ Status = 'missing'; Label = $cfg.Label; Note = $note }
+                if ($Mode -eq 'Check') { $ok = $false }
+            }
+        }
+    }
+    return $ok
+}
+
+function Invoke-GenesisCliRun {
+    param(
+        [Parameter(Mandatory)][ValidateSet('Plan', 'Install', 'Check')][string]$Action,
+        [Parameter(Mandatory)][object[]]$Items,
+        [ValidateSet('Winget', 'Official')][string]$AppSource = 'Winget',
+        [bool]$ConfigureShell = $false,
+        [string[]]$Personalize = @(),
+        [Parameter(Mandatory)][string]$ScriptRoot
+    )
+
+    $summary = New-GenesisSummary
+    $providersByName = @{}
+    foreach ($p in @(Get-GenesisProviders)) { $providersByName[$p.Name] = $p }
+
+    $winget = Find-WinGetCommand
+    $dotnet = Find-DotNetCommand
+    if ($Action -ne 'Plan' -and -not $winget) {
+        $needsWinGet = @($Items | Where-Object { (Resolve-GenesisInstallChannel -Item $_ -AppSource $AppSource) -eq 'winget' }).Count -gt 0
+        if ($needsWinGet) {
+            throw 'WinGet is required for selected packages. See windows/README.md or use -AppSource Official.'
+        }
+    }
+
+    $statusById = if ($Action -eq 'Plan' -and -not $winget -and -not $dotnet) {
+        @{}
+    } else {
+        Get-GenesisInventorySnapshot -Items $Items -WinGetSource $winget -DotNetSource $dotnet
+    }
+
+    if ($Action -eq 'Plan' -and -not $winget) {
+        Publish-GenesisEvent -EventName 'Info' -Payload @{ Message = 'WinGet not found; live WinGet version checks skipped. See windows/README.md.' }
+    }
+
+    $failed = $false
+    $autoQueue = [Collections.Generic.List[object]]::new()
+    $officialQueue = [Collections.Generic.List[object]]::new()
+
+    Publish-GenesisEvent -EventName 'Section' -Payload @{ Title = "Software ($Action)" }
+    foreach ($item in $Items) {
+        $ver = $statusById[$item.Id]
+        if ($ver) {
+            Publish-GenesisEvent -EventName 'SoftwareInstalled' -Payload @{ Name = $item.Name; Version = $ver; Desc = $item.Desc }
+            $summary.Already.Add("$($item.Name) ($ver)")
+            continue
+        }
+
+        $channel = Resolve-GenesisInstallChannel -Item $item -AppSource $AppSource
+        switch ($channel) {
+            'installer' {
+                $detail = "official installer: $($item.InstallerUrl)"
+                $officialQueue.Add($item)
+            }
+            'website' {
+                $detail = "official download page: $($item.OfficialUrl)"
+                $officialQueue.Add($item)
+            }
+            default {
+                $prov = $providersByName[$channel]
+                $detail = & $prov.FormatCliDetail $item.AutoSpec
+                $autoQueue.Add($item)
+            }
+        }
+        Publish-GenesisEvent -EventName 'SoftwareMissing' -Payload @{ Name = $item.Name; Detail = $detail; Desc = $item.Desc }
+        if ($Action -eq 'Check') { $failed = $true }
+    }
+
+    if ($Action -eq 'Install') {
+        if ($autoQueue.Count -gt 0) {
+            Invoke-GenesisAutoInstall -Items $autoQueue.ToArray() -Summary $summary
+        }
+        if ($officialQueue.Count -gt 0) {
+            Invoke-GenesisOfficialInstall -Items $officialQueue.ToArray() -Summary $summary
+        }
+        if ($summary.Failed.Count -gt 0) { $failed = $true }
+    }
+
+    if ($ConfigureShell -or $Personalize.Count -gt 0) {
+        if (-not (Invoke-GenesisShellProfile -Mode $Action -ScriptRoot $ScriptRoot -Summary $summary -PersonalizeKeys $Personalize -IncludeCoreProfile:$ConfigureShell)) {
+            $failed = $true
+        }
+    }
+
+    return (-not $failed)
+}

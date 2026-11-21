@@ -1,0 +1,22 @@
+# OS generated files
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# IDEs and Editors
+.idea/
+*.sln.iml
+*.DotSettings.user
+.vs/
+*.suo
+*.user
+*.userosscache
+.vscode/*.log
+
+# Local environment overrides & secrets
+.env.local
+.env.*.local

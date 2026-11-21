@@ -1,0 +1,19 @@
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# IDEs and Editors
+.vs/
+*.suo
+*.user
+*.userosscache
+.idea/
+*.sln.iml
+*.DotSettings.user
+.vscode/*.log
+
+# Local environment overrides & secrets
+.env.local
+.env.*.local

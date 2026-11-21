@@ -1,0 +1,24 @@
+export ZSH="${ZSH:-$HOME/.oh-my-zsh}"
+if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
+  ZSH_THEME="robbyrussell"
+  plugins=(git dotnet docker fzf)
+  source "$ZSH/oh-my-zsh.sh"
+fi
+
+for _genesis_dir in /usr/local/share/dotnet "$HOME/.dotnet/tools" "$HOME/.local/bin"; do
+  if [[ -d "$_genesis_dir" && ":$PATH:" != *":$_genesis_dir:"* ]]; then
+    export PATH="$PATH:$_genesis_dir"
+  fi
+done
+unset _genesis_dir
+
+if [[ -d "$HOME/.config/genesis/zsh.d" ]]; then
+  for _genesis_mod in "$HOME/.config/genesis/zsh.d"/*.zsh(N); do
+    source "$_genesis_mod"
+  done
+  unset _genesis_mod
+fi
+
+if [[ -r "$HOME/.zshrc.local" ]]; then
+  source "$HOME/.zshrc.local"
+fi

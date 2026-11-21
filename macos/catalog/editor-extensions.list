@@ -1,0 +1,8 @@
+# Declarative VS Code / Cursor Extensions
+# Format: extension_id | editors (all | vscode) | description
+ms-dotnettools.csdevkit   | vscode | C# Dev Kit (.NET 解决方案、智能感知与调试套件)
+editorconfig.editorconfig | all    | EditorConfig 跨编辑器代码格式规范支持
+dbaeumer.vscode-eslint    | all    | 前端 JavaScript/TypeScript ESLint 静态检查
+esbenp.prettier-vscode    | all    | 前端代码自动格式化工具
+eamodio.gitlens           | all    | Git 行级 Blame 与提交历史增强
+ms-azuretools.vscode-containers | all | 容器与 Dockerfile / Compose 开发支持

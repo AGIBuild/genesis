@@ -2,6 +2,7 @@
 # Builds compact, zero-Git release artifacts for GitHub Releases:
 #   - dist/genesis-linux.tar.gz   (Ubuntu / Debian — Raspberry Pi & DragonBoard 410c)
 #   - dist/genesis-macos.tar.gz   (macOS)
+#   - dist/genesis-windows.zip    (Windows)
 #   - dist/genesis_<ver>_all.deb  (Debian/Ubuntu package)
 #   - dist/SHA256SUMS
 
@@ -36,7 +37,30 @@ cp "$repo_root/install.sh" "$macos_stage/"
 chmod +x "$macos_stage/install.sh" "$macos_stage/macos/bootstrap.sh"
 tar -C "$macos_stage" -czf "$out_dir/genesis-macos.tar.gz" macos install.sh
 
-# 3. genesis_<version>_all.deb (works with dpkg-deb or pure ar+tar fallback)
+# 3. genesis-windows.zip
+windows_stage="$tmpdir/windows-bundle"
+mkdir -p -- "$windows_stage"
+cp -R "$repo_root/windows" "$windows_stage/"
+rm -rf -- "$windows_stage/windows/tests" "$windows_stage/windows/__pycache__"
+cp "$repo_root/install.ps1" "$windows_stage/"
+if command -v zip >/dev/null 2>&1; then
+  (cd "$windows_stage" && zip -rq "$out_dir/genesis-windows.zip" windows install.ps1)
+elif command -v python3 >/dev/null 2>&1; then
+  python3 - "$windows_stage" "$out_dir/genesis-windows.zip" <<'PYEOF'
+import os, sys, zipfile
+src, dst = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    for root, _, files in os.walk(src):
+        for fn in sorted(files):
+            full = os.path.join(root, fn)
+            zf.write(full, os.path.relpath(full, src))
+PYEOF
+else
+  printf 'GENESIS: neither zip nor python3 found to build genesis-windows.zip\n' >&2
+  exit 1
+fi
+
+# 4. genesis_<version>_all.deb (works with dpkg-deb or pure ar+tar fallback)
 deb_root="$tmpdir/deb-root"
 mkdir -p -- "$deb_root/DEBIAN" "$deb_root/usr/share/genesis" "$deb_root/usr/bin"
 cp -R "$linux_stage/linux" "$deb_root/usr/share/genesis/"
@@ -73,7 +97,7 @@ else
   (cd "$deb_work" && ar rcs "$deb_path" debian-binary control.tar.gz data.tar.gz)
 fi
 
-# 4. SHA256SUMS
+# 5. SHA256SUMS
 sha256_tool() {
   if command -v sha256sum >/dev/null 2>&1; then
     sha256sum "$@"
@@ -87,7 +111,7 @@ sha256_tool() {
 
 (
   cd "$out_dir"
-  sha256_tool "genesis-linux.tar.gz" "genesis-macos.tar.gz" "genesis_${version}_all.deb" > SHA256SUMS
+  sha256_tool "genesis-linux.tar.gz" "genesis-macos.tar.gz" "genesis-windows.zip" "genesis_${version}_all.deb" > SHA256SUMS
 )
 
 printf 'Built release artifacts in %s:\n' "$out_dir"

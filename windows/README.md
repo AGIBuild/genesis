@@ -1,48 +1,139 @@
-# Windows 使用说明
+# Windows Setup Guide
 
-## 前置准备
+[← Overview](../README.md) · [Docs Index](../docs/README.md) | **English** | [简体中文](../docs/zh-CN/windows.md) | [繁體中文](../docs/zh-TW/windows.md)
 
-1. 确认终端可运行 `winget --version`（若缺失，参照 [微软 WinGet 指南](https://learn.microsoft.com/windows/package-manager/winget/) 更新 App Installer）。首次使用如需接受源协议，先运行一次 `winget list --source winget`。
-2. 打开 Windows PowerShell 5.1 或 PowerShell 7 进入仓库根目录。
+PowerShell-native workstation bootstrap and environment recovery toolkit for **Windows 10 / 11**, powered by `winget`, `.NET` global tools, official installer fallbacks, and modular PowerShell, Git, and Explorer developer personalization.
 
-## 交互式安装（推荐）
+---
+
+## 1. Prerequisites
+
+1. Verify `winget --version` works in your terminal (if missing, update **App Installer** via the [Microsoft WinGet guide](https://learn.microsoft.com/windows/package-manager/winget/)). Run `winget list --source winget` once if prompted to accept source agreements.
+2. Open **Windows PowerShell 5.1** or **PowerShell 7+**.
+
+---
+
+## 2. Quick Start (Zero-Git One-Line Installer & Interactive Setup)
+
+### 2.1 Zero-Git One-Line Bootstrap (Recommended)
+
+No pre-installed Git or manual download required:
+
+```powershell
+# Interactive setup wizard
+irm https://raw.githubusercontent.com/AGIBuild/genesis/main/install.ps1 | iex
+```
+
+> `install.ps1` downloads `genesis-windows.zip`, verifies its checksum against `SHA256SUMS`, extracts to `%LOCALAPPDATA%\genesis\app`, creates `genesis.ps1` / `genesis.cmd` shims in `%LOCALAPPDATA%\genesis\bin`, adds the bin folder to your User `PATH`, and launches the setup wizard.
+
+### 2.2 Headless / Parameterized One-Line Provisioning
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/AGIBuild/genesis/main/install.ps1))) -Action Install -Profile DotNet,Dev -Personalize all -ConfigureShell
+```
+
+### 2.3 GitHub Proxy Acceleration (Mainland China)
+
+```powershell
+$env:GENESIS_GH_PROXY = 'https://ghfast.top'
+irm https://ghfast.top/https://raw.githubusercontent.com/AGIBuild/genesis/main/install.ps1 | iex
+```
+
+### 2.4 Local Repository Checkout
+
+If you already cloned the repository, run directly from the repository root:
 
 ```powershell
 .\windows\Setup.ps1 -Action Setup
 ```
 
-向导分三步引导完成装机：
-1. **自动安装软件**：列出内置分组（`base`、`dotnet`、`ai`、`dev`、`personal`）及本机已装版本号；使用 `↑`/`↓` 移动、`Space` 单选、`g` 整组切换、`a` 全选、`Enter` 开始安装，实时刷新状态看板。
-2. **官方下载引导**：对尚未安装的应用，可勾选启动官方安装包或打开官方下载页。
-3. **工具配置与系统个性化**：按需勾选 PowerShell Profile、Git 别名与分支策略、`PSReadLine` 预测补全与历史隐私过滤、`.NET` 环境与 HTTPS 证书、VS Code / Cursor 扩展及 Windows 开发者系统偏好。本机已有配置文件一律保留不覆盖。
+### 2.5 Installer Environment Variables
 
-## 命令行模式
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `GENESIS_VERSION` | `latest` | Target release tag (e.g., `v1.0.0`) |
+| `GENESIS_GH_PROXY` | *(empty)* | Prefix proxy URL for GitHub Release downloads |
+| `GENESIS_INSTALL_DIR` | `%LOCALAPPDATA%\genesis\app` | Extraction directory for runtime scripts and catalogs |
+| `GENESIS_BIN_DIR` | `%LOCALAPPDATA%\genesis\bin` | Directory where `genesis.ps1` & `genesis.cmd` shims are placed |
+| `GENESIS_SKIP_RUN` | `0` | Set to `1` to install the `genesis` command without launching immediately |
+| `GENESIS_NO_MODIFY_PATH` | `0` | Set to `1` to skip adding `GENESIS_BIN_DIR` to User `PATH` |
+
+The interactive wizard guides you through three stages:
+1. **Automated Software Installation**: Lists built-in profiles (`base`, `dotnet`, `ai`, `dev`, `personal`) alongside detected local versions. Use `↑`/`↓` to navigate, `Space` to toggle an item, `g` to toggle a group, `a` to toggle all, and `Enter` to install on a live status board.
+2. **Official Download Fallbacks**: Launches official installers or download pages for any selected apps not yet installed.
+3. **Tool & System Personalization**: Applies modular PowerShell `PSReadLine` & history enhancements, Git aliases/workflows, `.NET` environment & HTTPS dev certs, VS Code / Cursor extensions, and Windows Explorer / Long Path developer settings—never overwriting existing user configs.
+
+---
+
+## 3. CLI Commands & Parameters
+
+Once installed via `install.ps1`, you can invoke `genesis` directly from any terminal (or `.\windows\Setup.ps1` from a cloned repo):
 
 ```powershell
-# 预览缺失软件与个性化项（只读）
+# Launch interactive wizard
+genesis -Action Setup
+
+# Read-only preview of missing software and personalization states
 .\windows\Setup.ps1 -Action Plan -Profile DotNet,AI,Dev -Personalize all
 
-# 按分组或软件 ID 安装
+# Install by profile or specific package IDs
 .\windows\Setup.ps1 -Action Install -Profile DotNet,Dev
 .\windows\Setup.ps1 -Action Install -Only dotnet-sdk,dotnet-ef,node,pnpm -ConfigureShell
 
-# 指定执行个性化配置项
+# Apply specific personalization targets
 .\windows\Setup.ps1 -Action Install -Only git -Personalize git_aliases,git_workflow,git_bc,gitignore_global,ps_readline
 
-# 验收检查
+# Verify installation and configuration states
 .\windows\Setup.ps1 -Action Check -Profile DotNet,Dev -ConfigureShell
 ```
 
-常用参数：
-- `-Profile <分组,...>`：叠加软件分组（默认始终包含 `base`）
-- `-Only <id,...>`：仅处理指定的软件 ID
-- `-AppSource Official`：优先使用官方安装包或官方下载页
-- `-ConfigureShell`：包含当前 PowerShell 版本的 `$PROFILE.CurrentUserAllHosts`
-- `-Personalize <key,...|all>`：指定运行配置/个性化项
+| Parameter | Description |
+| :--- | :--- |
+| `-Action <Setup\|Plan\|Install\|Check>` | Select interactive wizard (`Setup`) or CLI lifecycle mode (`Plan` default) |
+| `-Profile <name,...>` | Add software profiles (`base` is always included automatically) |
+| `-Only <id,...>` | Restrict execution to specific catalog item IDs |
+| `-Personalize <key,...\|all>` | Run specific personalization keys or `all` |
+| `-AppSource <Winget\|Official>` | Prefer `Winget` (default) or official download URLs (`Official`) |
+| `-ConfigureShell` | Include `$PROFILE.CurrentUserAllHosts` check/creation for the active PowerShell host |
 
-## 添加或修改软件
+---
 
-编辑 [catalog/software.json](./catalog/software.json)，新增对象即可（请勿写死具体版本号；按大版本拆分的 WinGet 包可使用 `.*` 通配自动安装最新正式大版本）：
+## 4. Profiles & Personalization Keys
+
+### Built-in Software Profiles
+
+| Profile | Included Highlights |
+| :--- | :--- |
+| `base` | `Git`, `ripgrep` |
+| `dotnet` | `.NET SDK`, `Visual Studio Professional`, `ILSpy`, `dotnet-ef`, `dotnet-outdated`, `dotnet-counters`, `dotnet-trace`, `dotnet-dump` |
+| `ai` | `GitHub Copilot CLI`, `Cursor`, `Cursor CLI`, `DeepSeek Harness`, `Bionic` |
+| `dev` | `Node.js`, `pnpm`, `VS Code`, `DBeaver`, `Bruno`, `gh`, `Windows Terminal`, `JetBrainsMono Nerd Font`, `PowerShell`, `Beyond Compare`, `FFmpeg`, `yt-dlp`, `jq`, `fzf`, `fd`, `bat` |
+| `personal` | `1Password`, `Microsoft PowerToys`, `Google Chrome`, `NetEase Music` |
+
+### Non-Destructive Personalization Keys
+
+| Key | Group | Effect |
+| :--- | :--- | :--- |
+| `profile` | `dotfiles` | Creates `$PROFILE.CurrentUserAllHosts` if missing (loads `Profile.local.ps1` & `~/.dotnet/tools`) |
+| `gitignore_global` | `dotfiles` | Configures `~/.gitignore_global` (`Thumbs.db`, `.DS_Store`, `.vs`/`.idea`, `.env`) |
+| `git_identity` | `git` | Prompts for local `user.name` & `user.email` in `~/.gitconfig.local` |
+| `git_aliases` | `git` | Adds Pro Git aliases (`co`, `br`, `ci`, `st`, `lg`, `undo`, etc.) via `include.path` |
+| `git_workflow` | `git` | Configures `main` default branch, `pull.rebase`, `rebase.autoStash`, and `push.autoSetupRemote` |
+| `git_bc` | `git` | Auto-detects `BComp.exe` and configures Beyond Compare as Git `diff.tool` & `merge.tool` |
+| `ps_readline` | `shell & runtime` | Enables `HistoryAndPlugin` inline prediction, prefix history search, and `Tab` menu completion |
+| `ps_history` | `shell & runtime` | Configures 50,000 deduplicated history items and omits space-prefixed sensitive commands |
+| `ps_fzf_aliases` | `shell & runtime` | Configures `fd` + `bat` preview for `fzf` and `ll`/`la`/`..`/`...` helper functions |
+| `dotnet_env` | `shell & runtime` | Sets `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_NOLOGO=1`, and adds `~/.dotnet/tools` to `PATH` |
+| `dotnet_dev_certs` | `shell & runtime` | Generates and trusts the local ASP.NET Core HTTPS development certificate |
+| `pnpm_shortcuts` | `shell & runtime` | Adds `pn` and `pnx` PowerShell functions |
+| `editor_exts` | `editor & system` | Installs declarative extensions from [catalog/editor-extensions.json](./catalog/editor-extensions.json) into VS Code / Cursor |
+| `windows_dev_prefs` | `editor & system` | Shows file extensions & hidden files in Explorer, enables Win32 `LongPathsEnabled`, and guides Developer Mode |
+
+---
+
+## 5. Customizing Catalogs & Local Overrides
+
+Edit [catalog/software.json](./catalog/software.json) to add or adjust packages (avoid hardcoding version numbers; major-version-split WinGet IDs support `.*` wildcards to resolve the latest stable major release automatically):
 
 ```json
 {
@@ -52,8 +143,8 @@
   "winget": "Mozilla.Firefox",
   "detectName": "Mozilla Firefox",
   "officialUrl": "https://www.mozilla.org/firefox/new/",
-  "desc": "现代网页浏览器"
+  "desc": "Modern web browser"
 }
 ```
 
-本机私有配置可写在 PowerShell Profile 同目录的 `Profile.local.ps1` 与 `~/.gitconfig.local`，不会进入仓库。
+Store machine-specific private overrides in `Profile.local.ps1` (next to your PowerShell `$PROFILE`) and `~/.gitconfig.local`. See [Customization & Architecture](../docs/customization.md) for full schema details.

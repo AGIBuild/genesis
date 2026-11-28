@@ -320,14 +320,18 @@ fi
         self.assertEqual(pkg.returncode, 0, pkg.stdout + "\n" + pkg.stderr)
         linux_tar = dist_dir / "genesis-linux.tar.gz"
         macos_tar = dist_dir / "genesis-macos.tar.gz"
+        windows_zip = dist_dir / "genesis-windows.zip"
         deb_file = dist_dir / "genesis_1.2.3_all.deb"
         sums_file = dist_dir / "SHA256SUMS"
-        for f in (linux_tar, macos_tar, deb_file, sums_file):
+        for f in (linux_tar, macos_tar, windows_zip, deb_file, sums_file):
             self.assertTrue(f.is_file(), f"missing artifact {f}")
 
-        # Verify checksum matches
+        # Verify checksums match
         expected_hash = hashlib.sha256(linux_tar.read_bytes()).hexdigest()
-        self.assertIn(expected_hash, sums_file.read_text())
+        expected_win_hash = hashlib.sha256(windows_zip.read_bytes()).hexdigest()
+        sums_text = sums_file.read_text()
+        self.assertIn(expected_hash, sums_text)
+        self.assertIn(expected_win_hash, sums_text)
 
         # 3. Run install.sh end-to-end with local file:// URLs (zero-Git) and pass-through `plan`
         inst_home = self.root / "fresh-board-home"

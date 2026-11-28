@@ -1,100 +1,143 @@
-# Linux 使用说明（树莓派 Ubuntu / DragonBoard 410c Debian）
+# Linux & SBC Setup Guide
 
-面向 **Ubuntu**（如 Raspberry Pi Ubuntu Server / Desktop）与 **Debian**（如 DragonBoard 410c Debian）的新机初始化与开发板运维工具，支持 **零 Git 一键启动**、低内存防护、APT + GitHub Release 预编译二进制双通道安装及无破坏性配置。
+[← Overview](../README.md) · [Docs Index](../docs/README.md) | **English** | [简体中文](../docs/zh-CN/linux.md) | [繁體中文](../docs/zh-TW/linux.md)
 
-## 一键启动（新机器无需预装 Git）
+Zero-Git initialization and operations toolkit for **Ubuntu** (e.g., Raspberry Pi Ubuntu Server / Desktop) and **Debian** (e.g., DragonBoard 410c), featuring low-memory safeguards, dual `apt` + GitHub Release binary installation channels, and non-destructive system tuning.
 
-### 1. 交互式装机向导（推荐）
+---
+
+## 1. Quick Start (Zero-Git Bootstrap)
+
+### 1.1 Interactive Setup Wizard (Recommended)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh
 ```
 
-> 若极简系统未安装 `curl`，可使用 `wget -qO- https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh`。
-> 引导脚本会自动下载并校验 Release 精简归档，安装到 `~/.local/share/genesis` 并创建 `~/.local/bin/genesis`，随后自动恢复 `/dev/tty` 交互控制权进入装机向导。
+> Minimal image without `curl`? Use `wget -qO- https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh`.
+> `install.sh` downloads and verifies the release archive via `SHA256SUMS`, installs to `~/.local/share/genesis`, creates `~/.local/bin/genesis`, and reconnects `/dev/tty` to launch the interactive wizard.
 
-### 2. 无头板卡 / `cloud-init` 全自动初始化
+### 1.2 Headless SBC / `cloud-init` Provisioning
 
-适合树莓派或 DragonBoard 410c 烧录后首次开机全自动执行：
+Run unattended on first boot after flashing an SD card or eMMC image:
 
 ```sh
-# 树莓派 / DragonBoard 410c 基础 CLI + 开发板运维 + 全套个性化配置
 curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh -s -- apply --profile base,sbc --personalize all --yes
 ```
 
-`cloud-init` (`user-data`) 示例：
+Example `cloud-init` (`user-data`) snippet:
 
 ```yaml
 runcmd:
   - curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh -s -- apply --profile base,sbc --personalize all --yes
 ```
 
-### 3. 国内网络加速（APT 镜像源 + GitHub 代理）
+### 1.3 Mirror & GitHub Proxy Acceleration (Mainland China)
 
 ```sh
-# 切换清华 APT 源（同时支持 ustc / aliyun），自动备份原 sources 文件为 *.genesis.bak
+# Switch APT mirror (tuna / ustc / aliyun) with automatic *.genesis.bak backup
 GENESIS_GH_PROXY=https://ghfast.top \
   curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | \
   sh -s -- apply --profile base,sbc --mirror tuna --personalize all --yes
 ```
 
-### 4. 通过 `.deb` 安装（批量部署场景）
+### 1.4 `.deb` Package Deployment
 
-从 [GitHub Releases](https://github.com/AGIBuild/genesis/releases) 下载 `genesis_<version>_all.deb`：
+Download `genesis_<version>_all.deb` from [GitHub Releases](https://github.com/AGIBuild/genesis/releases) for fleet or air-gapped staging:
 
 ```sh
 sudo apt install -y ./genesis_<version>_all.deb
 genesis setup
 ```
 
-## 硬件分组与选型建议
+### 1.5 Installer Environment Variables
 
-| 分组 | 定位 | 树莓派 Ubuntu | DragonBoard 410c (1GB RAM / 8GB eMMC) |
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `GENESIS_VERSION` | `latest` | Target release tag (e.g., `v1.0.0`) |
+| `GENESIS_GH_PROXY` | *(empty)* | Prefix proxy URL for GitHub Release downloads |
+| `GENESIS_INSTALL_DIR` | `~/.local/share/genesis` | Extraction directory for runtime scripts and catalogs |
+| `GENESIS_BIN_DIR` | `~/.local/bin` | Directory where the `genesis` CLI wrapper is placed |
+| `GENESIS_SKIP_RUN` | `0` | Set to `1` to install the `genesis` binary without launching immediately |
+
+---
+
+## 2. Hardware Profiles & Sizing Guide
+
+| Profile | Focus | Raspberry Pi (Ubuntu) | DragonBoard 410c (1 GB RAM / 8 GB eMMC) |
 | :--- | :--- | :--- | :--- |
-| `base` | 必装核心 CLI（`git`、`curl`、`tmux`、`vim`、`rg`、`fd`、`bat`、`fzf`、`jq`、`rsync`、`htop`、`ncdu`） | 强烈推荐 | 强烈推荐 |
-| `sbc` | 开发板硬件与网络运维（`picocom`、`usbutils`、`i2c-tools`、`gpiod`、`openssh-server`、`avahi-daemon`、`iperf3`、`zram-tools`） | 强烈推荐 | 强烈推荐（尤其 `zram-tools`） |
-| `dev` | 现代开发工具（`mise`、`uv`、`gh`、`chezmoi`、`python3-venv`、`build-essential`） | 推荐 | 按需单选（`build-essential` 约 200MB） |
-| `runtime` | 容器与重型运行时（`docker`、`docker-compose`、`nodejs`、`dotnet-sdk`） | 推荐（>=2GB RAM） | 慎选（交互向导会自动提示低内存警告） |
-| `shell` | 终端体验增强（`zsh`、`starship`、`oh-my-zsh`） | 按需 | 推荐轻量 `starship` |
+| `base` | Core CLI (`git`, `curl`, `tmux`, `vim`, `rg`, `fd`, `bat`, `fzf`, `jq`, `rsync`, `htop`, `ncdu`) | Strongly recommended | Strongly recommended |
+| `sbc` | Hardware & network ops (`picocom`, `usbutils`, `i2c-tools`, `gpiod`, `openssh-server`, `avahi-daemon`, `iperf3`, `zram-tools`) | Strongly recommended | Strongly recommended (especially `zram-tools`) |
+| `dev` | Modern developer tools (`mise`, `uv`, `gh`, `chezmoi`, `python3-venv`, `build-essential`) | Recommended | Cherry-pick as needed (`build-essential` is ~200 MB) |
+| `runtime` | Containers & heavy runtimes (`docker`, `docker-compose`, `nodejs`, `dotnet-sdk`) | Recommended (>= 2 GB RAM) | Use with caution (wizard warns on low RAM) |
+| `shell` | Terminal enhancements (`zsh`, `starship`, `oh-my-zsh`) | Optional | Lightweight `starship` recommended |
 
-## 常用命令（安装后可直接使用 `genesis`）
+---
+
+## 3. CLI Commands & Flags
+
+Once installed via `install.sh` or `.deb`, invoke `genesis` directly (or `./linux/bootstrap.sh` from a git checkout):
 
 ```sh
-# 交互式向导
+# Launch interactive setup wizard
 genesis setup
 
-# 只读预览缺失软件与配置项
+# Read-only preview of missing packages and personalization targets
 genesis plan --profile base,sbc,dev --personalize all
 
-# 按分组或指定 ID 安装
+# Apply selected profiles, mirror, and personalization targets
 genesis apply --profile base,sbc --personalize cli_shims,git_aliases,git_workflow,bash_history,bash_fzf_aliases,tmux_config,zram_swap --yes
 genesis apply --only git,tmux,ripgrep,fzf,ncdu --packages-only --yes
 
-# 装机验收检查
+# Verify installed packages and configuration states
 genesis check --profile base,sbc --personalize cli_shims,git_aliases,git_workflow
 ```
 
-## 非破坏性个性化配置项
+| Flag | Description |
+| :--- | :--- |
+| `--profile <name[,name...]>` | Add one or more profiles (`base` is always included by default) |
+| `--only <id,...>` | Filter execution to specific catalog item IDs |
+| `--personalize <key,...\|all>` | Apply specific non-destructive configuration keys or `all` |
+| `--mirror <tuna\|ustc\|aliyun>` | Switch APT sources before setup/apply (backs up original files to `*.genesis.bak`) |
+| `--app-source <auto\|apt\|official>` | Select package installation channel (`auto` by default) |
+| `--packages-only` | Process software packages only and skip dotfile/config checks |
+| `--yes` / `-y` / `--non-interactive` | Run unattended without interactive prompts |
 
-所有配置均写入 `~/.config/genesis/` 或以不覆盖原则创建，已有个人配置一律原样保留：
+---
 
-- `cli_shims`：自动创建 `~/.local/bin/bat -> batcat` 与 `~/.local/bin/fd -> fdfind` 软链，并挂载 `~/.local/bin` 到 `PATH`
-- `gitignore_global` / `git_aliases` / `git_workflow`：与 macOS/Windows 保持一致的 Git 规范
-- `bash_history` / `bash_fzf_aliases`：50k 去重历史、空格开头隐私保护、`Ctrl+R`/`Ctrl+T` 模糊搜索高亮预览
-- `tmux_config`：鼠标滚轮、256 色与 20k 历史（不覆盖已有 `~/.tmux.conf`）
-- `zram_swap`：写入 `/etc/default/zramswap`（`ALGO=lz4`、`PERCENT=50`）并启用 `zramswap.service`
-- `avahi_mdns`：开机自启 `avahi-daemon` 与 `ssh`，支持 `<hostname>.local` 局域网直连
-- `mise_shell` / `starship_prompt`：Bash/Zsh 自动激活
+## 4. Non-Destructive Personalization Keys
 
-## 自定义软件清单
+All managed snippets live under `~/.config/genesis/` or use `noclobber` creation—existing user files are preserved untouched:
 
-编辑 [catalog/software.list](./catalog/software.list)，每行 8 列（竖线分隔）：
+| Key | Group | Effect |
+| :--- | :--- | :--- |
+| `gitconfig` | `dotfiles` | Creates `~/.gitconfig` template if missing (includes `~/.gitconfig.local`) |
+| `cli_shims` | `dotfiles` | Links `~/.local/bin/bat -> batcat` & `~/.local/bin/fd -> fdfind` and ensures `~/.local/bin` is on `PATH` |
+| `gitignore_global` | `dotfiles` | Configures `~/.gitignore_global` for OS, editor, and `.env` artifacts |
+| `git_identity` | `git` | Prompts for `user.name` & `user.email` in `~/.gitconfig.local` (interactive mode) |
+| `git_aliases` | `git` | Adds canonical Pro Git aliases (`co`, `br`, `ci`, `st`, `lg`, `undo`, etc.) via `include.path` |
+| `git_workflow` | `git` | Sets `init.defaultBranch=main`, `pull.rebase=true`, `rebase.autoStash=true`, and `push.autoSetupRemote=true` |
+| `bash_history` | `shell & terminal` | Enables 50,000 deduplicated history entries and ignores space-prefixed sensitive commands |
+| `bash_fzf_aliases` | `shell & terminal` | Integrates `Ctrl+R`/`Ctrl+T` fuzzy search with `fd` + `bat` preview and `ll`/`la`/`..`/`...` shortcuts |
+| `tmux_config` | `shell & terminal` | Creates `~/.tmux.conf` with mouse support, 256-color mode, and 20k scrollback if absent |
+| `mise_shell` | `shell & terminal` | Activates `mise` runtime management in Bash / Zsh |
+| `starship_prompt` | `shell & terminal` | Enables the lightweight `starship` prompt in Bash / Zsh |
+| `zram_swap` | `sbc system` | Configures `/etc/default/zramswap` (`ALGO=lz4`, `PERCENT=50`) and enables `zramswap.service` |
+| `avahi_mdns` | `sbc system` | Enables `avahi-daemon` and `ssh` on boot for `<hostname>.local` LAN discovery |
+
+---
+
+## 5. Customizing the Software Catalog
+
+Edit [catalog/software.list](./catalog/software.list) (8 pipe-delimited columns, no hardcoded versions):
 
 ```text
-id | 显示名称 | 分组 | 自动安装源 | 已安装检测规则 | 官方安装包 | 官方主页 | 一句话用途说明
+id | display_name | profile | auto_source | detect_rule | official_pkg | official_page | description
 ```
 
-支持的自动安装源：
-- `apt:<package>`：通过 `apt-get install -y --no-install-recommends` 安装
-- `gh-release:<owner>/<repo>:<bin>`：自动匹配当前架构（`arm64`/`amd64`/`armhf`）的 GitHub Release 预编译包，解压安装到 `~/.local/bin/<bin>`
-- `git:<https_url>`：浅克隆官方仓库
+Supported `auto_source` prefixes:
+- `apt:<package>` — Installs via `apt-get install -y --no-install-recommends`
+- `gh-release:<owner>/<repo>:<bin>` — Resolves latest GitHub Release asset for `arm64` / `amd64` / `armhf` and installs into `~/.local/bin/<bin>`
+- `git:<https_url>` — Performs a shallow `git clone`
+
+See [Customization & Architecture](../docs/customization.md) for full catalog and detector specifications.

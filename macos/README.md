@@ -1,58 +1,111 @@
-# macOS 使用说明
+# macOS Setup Guide
 
-## 前置准备
+[← Overview](../README.md) · [Docs Index](../docs/README.md) | **English** | [简体中文](../docs/zh-CN/macos.md) | [繁體中文](../docs/zh-TW/macos.md)
 
-1. 按需安装命令行工具：`xcode-select --install`
-2. 按 [Homebrew 官网](https://brew.sh/) 安装 Homebrew。
+Interactive and headless workstation bootstrapper for **macOS** (Apple Silicon & Intel), combining Homebrew Formulae & Casks, `.NET` global tools, evergreen DMG/official download fallbacks, and modular Zsh, Git, and macOS developer personalization.
 
-## 交互式安装（推荐）
+---
 
-在仓库根目录执行：
+## 1. Prerequisites
+
+1. Install Xcode Command Line Tools if prompted: `xcode-select --install`
+2. Install [Homebrew](https://brew.sh/) for automated package management *(optional if you only intend to use official DMG/download page fallbacks)*.
+
+---
+
+## 2. Interactive Setup (Recommended)
+
+Run via the zero-Git one-line installer or directly from the repository root:
 
 ```sh
+# Option 1: Zero-Git bootstrap (installs `genesis` to ~/.local/bin)
+curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh
+
+# Option 2: Local repository checkout
 ./macos/bootstrap.sh setup
 ```
 
-向导分三步引导完成装机：
-1. **自动安装软件**：列出所有内置分组（`base`、`dotnet`、`ai`、`dev`、`personal`、`shell`），自动跳过已安装项；用 `↑`/`↓` 移动、`Space` 单选、`g` 整组切换、`a` 全选、`Enter` 开始安装，并实时展示下载与安装进度。
-2. **官方下载引导**：对仍未安装的应用，可按需勾选自动下载打开官方安装包或官方下载页。
-3. **工具配置与系统个性化**：按需勾选 Git 别名与分支策略、Oh My Zsh 插件与历史隐私过滤、`.NET` 环境与 HTTPS 证书、VS Code / Cursor 扩展、macOS 开发者系统偏好。本机已有配置文件一律保留不覆盖。
+The interactive TUI walks through three stages:
+1. **Automated Software Installation**: Displays built-in profiles (`base`, `dotnet`, `ai`, `dev`, `personal`, `shell`) and skips already installed tools. Navigate with `↑`/`↓`, toggle items with `Space`, toggle a group with `g`, select all with `a`, and press `Enter` to install with live progress tracking.
+2. **Official Download Fallbacks**: Offers evergreen `.dmg` downloads or official download pages for any remaining uninstalled desktop apps.
+3. **Tool & System Personalization**: Applies modular Git aliases/workflows, Oh My Zsh plugins, Zsh history privacy, `.NET` environment & HTTPS dev certs, VS Code / Cursor extensions, and macOS Finder/keyboard developer defaults—without overwriting existing user files.
 
-## 命令行模式
+---
+
+## 3. CLI Commands & Flags
 
 ```sh
-# 预览缺失软件与个性化项（只读）
+# Read-only preview of missing packages and personalization states
 ./macos/bootstrap.sh plan --profile dotnet --profile ai --profile dev --personalize all
 
-# 按分组或按软件 ID 安装
+# Install by profile or targeted package IDs
 ./macos/bootstrap.sh apply --profile dotnet --profile dev
 ./macos/bootstrap.sh apply --only dotnet-sdk,dotnet-ef,node,pnpm --packages-only
 
-# 指定执行个性化配置项
+# Apply specific personalization targets
 ./macos/bootstrap.sh apply --only git --personalize git_aliases,git_workflow,git_bc,gitignore_global,omz_plugins
 
-# 验收检查
+# Verify installation and configuration states
 ./macos/bootstrap.sh check --profile dotnet --profile dev
 ```
 
-常用参数：
-- `--profile <分组>`：叠加软件分组（默认始终包含 `base`）
-- `--only <id,...>`：仅处理指定的软件 ID
-- `--app-source official`：优先使用官方安装包或官网下载页
-- `--personalize <key,...|all>`：指定运行配置/个性化项
-- `--packages-only`：仅处理软件，跳过配置文件检查
+| Flag | Description |
+| :--- | :--- |
+| `--profile <name>` | Include a software profile (repeatable; `base` is always included) |
+| `--only <id,...>` | Restrict execution to comma-separated catalog IDs |
+| `--personalize <key,...\|all>` | Run specific personalization keys or `all` |
+| `--app-source <brew\|official>` | Prefer Homebrew (`brew`, default) or official DMG/download pages (`official`) |
+| `--oh-my-zsh` | Shorthand to add the `shell` profile |
+| `--packages-only` | Process software packages only and skip dotfile/config checks |
 
-## 添加或修改软件
+---
 
-编辑 [catalog/software.list](./catalog/software.list)，每行 8 列（竖线分隔，请勿写死具体版本号）：
+## 4. Profiles & Personalization Keys
+
+### Built-in Software Profiles
+
+| Profile | Included Highlights |
+| :--- | :--- |
+| `base` | `chezmoi`, `git`, `ripgrep` |
+| `dotnet` | `.NET SDK`, `ILSpy`, `dotnet-ef`, `dotnet-outdated`, `dotnet-counters`, `dotnet-trace`, `dotnet-dump` |
+| `ai` | `GitHub Copilot CLI`, `Cursor`, `Cursor CLI`, `DeepSeek Harness`, `Bionic` |
+| `dev` | `mise`, `Node.js`, `pnpm`, `VS Code`, `OrbStack`, `DBeaver`, `Bruno`, `gh`, `iTerm2`, `JetBrainsMono Nerd Font`, `Beyond Compare`, `FFmpeg`, `yt-dlp`, `jq`, `fzf`, `fd`, `bat` |
+| `personal` | `1Password`, `Rectangle`, `Google Chrome`, `NetEase Music` |
+| `shell` | `Oh My Zsh` |
+
+### Non-Destructive Personalization Keys
+
+| Key | Group | Effect |
+| :--- | :--- | :--- |
+| `zshrc` | `dotfiles` | Creates `~/.zshrc` template if missing (sources `~/.zshrc.local`) |
+| `gitconfig` | `dotfiles` | Creates `~/.gitconfig` template if missing (includes `~/.gitconfig.local`) |
+| `gitignore_global` | `dotfiles` | Configures `~/.gitignore_global` (`.DS_Store`, IDE caches, `.env` files) |
+| `git_identity` | `git` | Prompts for local `user.name` & `user.email` in `~/.gitconfig.local` |
+| `git_aliases` | `git` | Adds Pro Git aliases (`co`, `br`, `ci`, `st`, `lg`, `undo`, etc.) via `include.path` |
+| `git_workflow` | `git` | Configures `main` default branch, `pull.rebase`, `rebase.autoStash`, and `push.autoSetupRemote` |
+| `git_bc` | `git` | Configures Beyond Compare as default Git `diff.tool` and `merge.tool` |
+| `omz_plugins` | `shell & runtime` | Installs and enables `zsh-autosuggestions` and `zsh-syntax-highlighting` |
+| `zsh_history` | `shell & runtime` | Configures 50,000 deduplicated history entries + space-prefix privacy filter |
+| `zsh_fzf_aliases` | `shell & runtime` | Wires `Ctrl+R`/`Ctrl+T` fuzzy search with `fd` + `bat` preview and navigation aliases |
+| `dotnet_env` | `shell & runtime` | Disables `.NET` CLI telemetry/banner and adds `~/.dotnet/tools` to `PATH` |
+| `dotnet_dev_certs` | `shell & runtime` | Generates and trusts the local ASP.NET Core HTTPS development certificate |
+| `mise_pnpm` | `shell & runtime` | Activates `mise` in Zsh and adds `pn` / `pnx` shortcuts |
+| `editor_exts` | `editor & system` | Installs declarative extensions from [catalog/editor-extensions.list](./catalog/editor-extensions.list) into VS Code / Cursor |
+| `macos_defaults` | `editor & system` | Shows Finder file extensions/path bar/status bar, disables external `.DS_Store`, and speeds up key repeat |
+
+---
+
+## 5. Customizing Catalogs & Local Overrides
+
+Edit [catalog/software.list](./catalog/software.list) (8 pipe-delimited columns, without pinning specific version numbers):
 
 ```text
-id | 显示名称 | 分组 | 自动安装源 | 已安装检测规则 | 官方常青安装包 | 官方下载页 | 一句话用途说明
+id | display_name | profile | auto_source | detect_rule | official_dmg | official_page | description
 ```
 
-示例：
-- 命令行工具：`jq | jq | dev | brew:jq | formula:jq | - | - | 命令行 JSON 解析与格式化工具`
-- 桌面应用：`chrome | Google Chrome | personal | cask:google-chrome | app:Google Chrome.app | https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg | https://www.google.com/chrome/ | 主力网页浏览器`
-- `.NET` 全局工具：`dotnet-ef | dotnet-ef | dotnet | dotnet-tool:dotnet-ef | dotnet-tool:dotnet-ef | - | - | EF Core 数据库迁移工具`
+Examples:
+- **CLI tool**: `jq | jq | dev | brew:jq | formula:jq | - | - | Command-line JSON processor`
+- **Desktop app**: `chrome | Google Chrome | personal | cask:google-chrome | app:Google Chrome.app | https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg | https://www.google.com/chrome/ | Primary web browser`
+- **.NET global tool**: `dotnet-ef | dotnet-ef | dotnet | dotnet-tool:dotnet-ef | dotnet-tool:dotnet-ef | - | - | EF Core migration CLI`
 
-本机私有配置可写在 `~/.zshrc.local` 与 `~/.gitconfig.local`，不会进入仓库。
+Machine-private secrets and overrides belong in `~/.zshrc.local` and `~/.gitconfig.local`, which are never tracked in Git. See [Customization & Architecture](../docs/customization.md) for full details.

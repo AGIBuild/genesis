@@ -32,7 +32,7 @@ detect_os() {
   case "$os" in
     Linux)  printf 'linux\n' ;;
     Darwin) printf 'macos\n' ;;
-    *)      die "unsupported OS: $os (use windows/Setup.ps1 on Windows)" ;;
+    *)      die "unsupported OS: $os (use install.ps1 or windows/Setup.ps1 on Windows)" ;;
   esac
 }
 

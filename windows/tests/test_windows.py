@@ -1,10 +1,15 @@
+import hashlib
 import os
 from pathlib import Path
-import pty
+try:
+    import pty
+except ImportError:
+    pty = None
 import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 
 
 def find_pwsh():
@@ -31,25 +36,39 @@ class WindowsSetupTest(unittest.TestCase):
         if cls._cleanup_dir is not None:
             shutil.rmtree(cls._cleanup_dir, ignore_errors=True)
 
-    def run_ps(self, script, status=0):
+    def run_ps(self, script, status=0, extra_env=None):
         with tempfile.TemporaryDirectory(prefix="genesis-win-home-") as temp_home:
             env = dict(os.environ, HOME=temp_home, USERPROFILE=temp_home, POWERSHELL_TELEMETRY_OPTOUT="1")
-            master, slave = pty.openpty()
-            try:
-                proc = subprocess.run(
-                    [self.pwsh, "-NoLogo", "-NoProfile", "-Command", script],
-                    cwd=Path(__file__).resolve().parents[2],
-                    env=env,
-                    stdin=slave,
-                    capture_output=True,
-                    text=True,
-                    timeout=25,
-                )
-                self.assertEqual(proc.returncode, status, proc.stdout + proc.stderr)
-                return proc.stdout + proc.stderr
-            finally:
-                os.close(slave)
-                os.close(master)
+            if extra_env:
+                env.update(extra_env)
+            if pty is not None:
+                master, slave = pty.openpty()
+                try:
+                    proc = subprocess.run(
+                        [self.pwsh, "-NoLogo", "-NoProfile", "-Command", script],
+                        cwd=Path(__file__).resolve().parents[2],
+                        env=env,
+                        stdin=slave,
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                    self.assertEqual(proc.returncode, status, proc.stdout + proc.stderr)
+                    return proc.stdout + proc.stderr
+                finally:
+                    os.close(slave)
+                    os.close(master)
+            proc = subprocess.run(
+                [self.pwsh, "-NoLogo", "-NoProfile", "-Command", script],
+                cwd=Path(__file__).resolve().parents[2],
+                env=env,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(proc.returncode, status, proc.stdout + proc.stderr)
+            return proc.stdout + proc.stderr
 
     def test_domain_catalog_and_channel_rules(self):
         # 1. Dependency Rule guard: Registry, Domain, and UseCases must contain zero Write-Host or UI Theme calls!
@@ -307,6 +326,91 @@ try {
         self.assertIn("\x1b[33mnot installed\x1b[0m", out)
         self.assertIn("\x1b[1;35m[●]\x1b[0m", out)
         self.assertIn("Google Chrome", out)
+
+    def test_zero_git_windows_one_line_installer(self):
+        repo_root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory(prefix="genesis-win-installer-") as tmp:
+            tmp_path = Path(tmp)
+            zip_path = tmp_path / "genesis-windows.zip"
+            with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.write(repo_root / "install.ps1", "install.ps1")
+                win_dir = repo_root / "windows"
+                for path in sorted(win_dir.rglob("*")):
+                    if not path.is_file():
+                        continue
+                    rel = path.relative_to(repo_root)
+                    if "tests" in rel.parts or "__pycache__" in rel.parts:
+                        continue
+                    zf.write(path, rel.as_posix())
+
+            expected_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+            sums_path = tmp_path / "SHA256SUMS"
+            sums_path.write_text(f"{expected_sha}  genesis-windows.zip\n", encoding="utf-8")
+
+            bad_sums_path = tmp_path / "SHA256SUMS.bad"
+            bad_sums_path.write_text(f"{'0' * 64}  genesis-windows.zip\n", encoding="utf-8")
+
+            install_dir = tmp_path / "installed-app"
+            bin_dir = tmp_path / "installed-bin"
+
+            out = self.run_ps(
+                r'''
+$ErrorActionPreference = 'Stop'
+# 1. Verify zero syntax errors in install.ps1
+$tokens = $null
+$errors = $null
+[void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path ./install.ps1).Path, [ref]$tokens, [ref]$errors)
+if ($errors -and $errors.Count -gt 0) {
+    throw "Parse errors in install.ps1: $($errors | Out-String)"
+}
+
+# 2. Simulate `irm ... | iex` with GENESIS_SKIP_RUN=1 and verify SHA256 + shim creation
+$env:GENESIS_SKIP_RUN = '1'
+$env:GENESIS_NO_MODIFY_PATH = '1'
+$scriptText = Get-Content -LiteralPath ./install.ps1 -Raw -Encoding UTF8
+Invoke-Expression $scriptText
+
+if (-not (Test-Path -LiteralPath (Join-Path $env:GENESIS_INSTALL_DIR 'windows/Setup.ps1') -PathType Leaf)) {
+    throw 'Missing extracted windows/Setup.ps1'
+}
+if (-not (Test-Path -LiteralPath (Join-Path $env:GENESIS_BIN_DIR 'genesis.ps1') -PathType Leaf)) {
+    throw 'Missing generated genesis.ps1 shim'
+}
+if (-not (Test-Path -LiteralPath (Join-Path $env:GENESIS_BIN_DIR 'genesis.cmd') -PathType Leaf)) {
+    throw 'Missing generated genesis.cmd shim'
+}
+
+# 3. Verify `genesis.ps1` shim forwards parameters cleanly
+& (Join-Path $env:GENESIS_BIN_DIR 'genesis.ps1') -Action Plan -Only git,ripgrep
+
+# 4. Simulate parameterized one-liner: `& ([scriptblock]::Create((irm ...))) -Action Plan -Only git`
+Remove-Item Env:GENESIS_SKIP_RUN -ErrorAction SilentlyContinue
+& ([scriptblock]::Create($scriptText)) -Action Plan -Only git
+
+# 5. Verify SHA256 mismatch is rejected
+$env:GENESIS_CHECKSUMS_URL = $env:GENESIS_BAD_CHECKSUMS_URL
+$env:GENESIS_SKIP_RUN = '1'
+$threw = $false
+try {
+    Invoke-Expression $scriptText
+} catch {
+    $threw = $_.Exception.Message -like '*SHA256 mismatch*'
+}
+if (-not $threw) {
+    throw 'Expected SHA256 mismatch to throw'
+}
+Write-Output 'Windows zero-Git installer tests passed'
+''',
+                extra_env={
+                    "GENESIS_ARCHIVE_URL": zip_path.as_uri(),
+                    "GENESIS_CHECKSUMS_URL": sums_path.as_uri(),
+                    "GENESIS_BAD_CHECKSUMS_URL": bad_sums_path.as_uri(),
+                    "GENESIS_INSTALL_DIR": str(install_dir),
+                    "GENESIS_BIN_DIR": str(bin_dir),
+                },
+            )
+            self.assertIn("Verified SHA256 checksum for genesis-windows.zip", out)
+            self.assertIn("Windows zero-Git installer tests passed", out)
 
 
 if __name__ == "__main__":

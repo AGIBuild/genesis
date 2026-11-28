@@ -15,6 +15,7 @@ version=${version#v}
 
 rm -rf -- "$out_dir"
 mkdir -p -- "$out_dir"
+out_dir=$(cd -- "$out_dir" && pwd -P)
 
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/genesis-pkg.XXXXXXXX")
 trap 'rm -rf -- "$tmpdir"' EXIT INT TERM

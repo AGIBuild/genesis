@@ -132,7 +132,7 @@ tui_run_checkbox_menu() {
       installed)   st_txt="installed · ${MENU_ROW_EXTRAS[r]}" ;;
       unavailable) st_txt="unavailable: ${MENU_ROW_EXTRAS[r]}" ;;
       selectable)
-        st_txt='not installed'
+        st_txt=${MENU_ROW_EXTRAS[r]:-not installed}
         row_to_sel[r]=${#sel_row_map[@]}
         sel_row_map+=("$r")
         sel_groups+=("$cur_grp")
@@ -236,12 +236,17 @@ tui_run_checkbox_menu() {
             box="${C_MAGENTA_BOLD}[●]${C_RESET}"
             badge=$(theme_badge_selected)
             plain_status='selected'
+          elif [[ -n ${MENU_ROW_EXTRAS[i]} ]]; then
+            box="[ ]"
+            badge=$(theme_badge_update "${MENU_ROW_EXTRAS[i]}")
+            plain_status=${MENU_ROW_EXTRAS[i]}
           else
             box="[ ]"
             badge=$(theme_badge_uninstalled)
             plain_status='not installed'
           fi
-          status_pad=$((col2_target - ${#plain_status}))
+          status_w=$(tui_display_width "$plain_status")
+          status_pad=$((col2_target - status_w))
           if ((status_pad < 1)); then status_pad=1; fi
           if $is_cur && ((sel_count > 0)); then
             pointer="${C_CYAN_BOLD}❯${C_RESET}"

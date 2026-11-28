@@ -18,11 +18,23 @@ p13n_git_ensure_include() {
   fi
 }
 
-p13n_ensure_zsh_loader() {
-  local target="$HOME/.zshrc"
+p13n_zsh_target() {
   if dotfiles_custom_zdotdir; then
-    target="$ZDOTDIR/.zshrc"
+    printf '%s/.zshrc\n' "$ZDOTDIR"
+  else
+    printf '%s/.zshrc\n' "$HOME"
   fi
+}
+
+p13n_has_zsh_loader() {
+  local target
+  target=$(p13n_zsh_target)
+  [[ -f $target ]] && grep -Fq '.config/genesis/zsh.d' "$target"
+}
+
+p13n_ensure_zsh_loader() {
+  local target
+  target=$(p13n_zsh_target)
   mkdir -p -- "$HOME/.config/genesis/zsh.d"
   if [[ -f $target ]] && grep -Fq '.config/genesis/zsh.d' "$target"; then
     return 0
@@ -40,21 +52,42 @@ fi
 EOF
 }
 
-# --- #1: Git Aliases (Pro Git Book + workflow extensions) ---
-p13n_state_git_aliases() {
+p13n_managed_file_matches() {
+  local file=$1 content_fn=$2 tmp rc=1
+  [[ -f $file ]] || return 1
+  tmp=$(mktemp "${TMPDIR:-/tmp}/genesis-cmp.XXXXXXXX") || return 1
+  "$content_fn" > "$tmp"
+  if cmp -s "$file" "$tmp"; then rc=0; fi
+  rm -f -- "$tmp"
+  return "$rc"
+}
+
+p13n_managed_git_inc_state() {
+  local file=$1 inc_spec=$2 content_fn=$3 note=$4
   system_has_working_git || { printf 'unavailable:git not available\n'; return 0; }
-  local inc="$HOME/.config/genesis/git-aliases.inc"
-  if [[ -f $inc ]] && p13n_git_has_include '~/.config/genesis/git-aliases.inc'; then
-    printf 'configured:Pro Git + workflow aliases\n'
-  else
+  if [[ ! -f $file ]] && ! p13n_git_has_include "$inc_spec"; then
     printf 'missing\n'
+  elif p13n_managed_file_matches "$file" "$content_fn" && p13n_git_has_include "$inc_spec"; then
+    printf 'configured:%s\n' "$note"
+  else
+    printf 'outdated:%s\n' "$note"
   fi
 }
 
-p13n_apply_git_aliases() {
-  local dir="$HOME/.config/genesis" inc="$HOME/.config/genesis/git-aliases.inc"
-  mkdir -p -- "$dir"
-  cat > "$inc" <<'EOF'
+p13n_managed_zsh_mod_state() {
+  local file=$1 content_fn=$2 note=$3
+  if [[ ! -f $file ]]; then
+    printf 'missing\n'
+  elif p13n_managed_file_matches "$file" "$content_fn" && p13n_has_zsh_loader; then
+    printf 'configured:%s\n' "$note"
+  else
+    printf 'outdated:%s\n' "$note"
+  fi
+}
+
+# --- #1: Git Aliases (Pro Git Book + workflow extensions) ---
+p13n_content_git_aliases() {
+  cat <<'EOF'
 # Managed by GENESIS — canonical Pro Git Book aliases (https://git-scm.com/book/ms/v2/Git-Basics-Git-Aliases) + extensions
 [alias]
     co = checkout
@@ -64,6 +97,7 @@ p13n_apply_git_aliases() {
     unstage = reset HEAD --
     last = log -1 HEAD
     visual = !gitk
+    p = pull
     sw = switch
     cob = switch -c
     cm = commit -m
@@ -71,24 +105,26 @@ p13n_apply_git_aliases() {
     undo = reset --soft HEAD~1
     lg = log --graph --abbrev-commit --decorate --format=format:%C(auto)%h%d %s %C(dim)(%cr, %an) --all
 EOF
+}
+
+p13n_state_git_aliases() {
+  p13n_managed_git_inc_state \
+    "$HOME/.config/genesis/git-aliases.inc" \
+    '~/.config/genesis/git-aliases.inc' \
+    p13n_content_git_aliases \
+    'Pro Git + workflow aliases'
+}
+
+p13n_apply_git_aliases() {
+  local dir="$HOME/.config/genesis" inc="$HOME/.config/genesis/git-aliases.inc"
+  mkdir -p -- "$dir"
+  p13n_content_git_aliases > "$inc"
   p13n_git_ensure_include '~/.config/genesis/git-aliases.inc'
 }
 
 # --- #2: Git Modern Branch & Rebase/Push Workflow ---
-p13n_state_git_workflow() {
-  system_has_working_git || { printf 'unavailable:git not available\n'; return 0; }
-  local inc="$HOME/.config/genesis/git-workflow.inc"
-  if [[ -f $inc ]] && p13n_git_has_include '~/.config/genesis/git-workflow.inc'; then
-    printf 'configured:rebase + autoStash + autoSetupRemote\n'
-  else
-    printf 'missing\n'
-  fi
-}
-
-p13n_apply_git_workflow() {
-  local dir="$HOME/.config/genesis" inc="$HOME/.config/genesis/git-workflow.inc"
-  mkdir -p -- "$dir"
-  cat > "$inc" <<'EOF'
+p13n_content_git_workflow() {
+  cat <<'EOF'
 [init]
     defaultBranch = main
 [pull]
@@ -100,24 +136,26 @@ p13n_apply_git_workflow() {
 [fetch]
     prune = true
 EOF
+}
+
+p13n_state_git_workflow() {
+  p13n_managed_git_inc_state \
+    "$HOME/.config/genesis/git-workflow.inc" \
+    '~/.config/genesis/git-workflow.inc' \
+    p13n_content_git_workflow \
+    'rebase + autoStash + autoSetupRemote'
+}
+
+p13n_apply_git_workflow() {
+  local dir="$HOME/.config/genesis" inc="$HOME/.config/genesis/git-workflow.inc"
+  mkdir -p -- "$dir"
+  p13n_content_git_workflow > "$inc"
   p13n_git_ensure_include '~/.config/genesis/git-workflow.inc'
 }
 
 # --- #4: Git Beyond Compare Diff & Merge Integration ---
-p13n_state_git_bc() {
-  system_has_working_git || { printf 'unavailable:git not available\n'; return 0; }
-  local inc="$HOME/.config/genesis/git-bc.inc"
-  if [[ -f $inc ]] && p13n_git_has_include '~/.config/genesis/git-bc.inc'; then
-    printf 'configured:diff.tool & merge.tool = bc\n'
-  else
-    printf 'missing\n'
-  fi
-}
-
-p13n_apply_git_bc() {
-  local dir="$HOME/.config/genesis" inc="$HOME/.config/genesis/git-bc.inc"
-  mkdir -p -- "$dir"
-  cat > "$inc" <<'EOF'
+p13n_content_git_bc() {
+  cat <<'EOF'
 [diff]
     tool = bc
 [difftool]
@@ -134,6 +172,20 @@ p13n_apply_git_bc() {
     trustExitCode = true
     cmd = "/Applications/Beyond Compare.app/Contents/MacOS/bcomp" "$LOCAL" "$REMOTE" "$BASE" "$MERGED"
 EOF
+}
+
+p13n_state_git_bc() {
+  p13n_managed_git_inc_state \
+    "$HOME/.config/genesis/git-bc.inc" \
+    '~/.config/genesis/git-bc.inc' \
+    p13n_content_git_bc \
+    'diff.tool & merge.tool = bc'
+}
+
+p13n_apply_git_bc() {
+  local dir="$HOME/.config/genesis" inc="$HOME/.config/genesis/git-bc.inc"
+  mkdir -p -- "$dir"
+  p13n_content_git_bc > "$inc"
   p13n_git_ensure_include '~/.config/genesis/git-bc.inc'
 }
 
@@ -164,14 +216,31 @@ p13n_omz_custom_dir() {
   printf '%s\n' "${ZSH_CUSTOM:-$omz_dir/custom}"
 }
 
+p13n_content_omz_plugins() {
+  cat <<'EOF'
+# Load zsh-autosuggestions and zsh-syntax-highlighting (must be sourced near end of zshrc)
+_genesis_omz_custom="${ZSH_CUSTOM:-${ZSH:-$HOME/.oh-my-zsh}/custom}"
+if [[ -r "$_genesis_omz_custom/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ]] && ! (( $+functions[_zsh_autosuggest_start] )); then
+  source "$_genesis_omz_custom/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
+fi
+if [[ -r "$_genesis_omz_custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]] && [[ -z "${ZSH_HIGHLIGHT_VERSION:-}" ]]; then
+  source "$_genesis_omz_custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+fi
+unset _genesis_omz_custom
+EOF
+}
+
 p13n_state_omz_plugins() {
   system_has_working_git || { printf 'unavailable:git not available\n'; return 0; }
   local custom mod="$HOME/.config/genesis/zsh.d/10-omz-plugins.zsh"
   custom=$(p13n_omz_custom_dir)
-  if [[ -d "$custom/plugins/zsh-autosuggestions" && -d "$custom/plugins/zsh-syntax-highlighting" && -f $mod ]]; then
+  if [[ ! -d "$custom/plugins/zsh-autosuggestions" && ! -d "$custom/plugins/zsh-syntax-highlighting" && ! -f $mod ]]; then
+    printf 'missing\n'
+  elif [[ -d "$custom/plugins/zsh-autosuggestions" && -d "$custom/plugins/zsh-syntax-highlighting" ]] &&
+       p13n_managed_file_matches "$mod" p13n_content_omz_plugins && p13n_has_zsh_loader; then
     printf 'configured:autosuggestions + syntax-highlighting\n'
   else
-    printf 'missing\n'
+    printf 'outdated:autosuggestions + syntax-highlighting\n'
   fi
 }
 
@@ -186,31 +255,12 @@ p13n_apply_omz_plugins() {
     git clone --depth 1 -- https://github.com/zsh-users/zsh-syntax-highlighting.git "$custom/plugins/zsh-syntax-highlighting" || return 1
   fi
   p13n_ensure_zsh_loader
-  cat > "$mod" <<'EOF'
-# Load zsh-autosuggestions and zsh-syntax-highlighting (must be sourced near end of zshrc)
-_genesis_omz_custom="${ZSH_CUSTOM:-${ZSH:-$HOME/.oh-my-zsh}/custom}"
-if [[ -r "$_genesis_omz_custom/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ]] && ! (( $+functions[_zsh_autosuggest_start] )); then
-  source "$_genesis_omz_custom/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
-fi
-if [[ -r "$_genesis_omz_custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]] && [[ -z "${ZSH_HIGHLIGHT_VERSION:-}" ]]; then
-  source "$_genesis_omz_custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
-fi
-unset _genesis_omz_custom
-EOF
+  p13n_content_omz_plugins > "$mod"
 }
 
 # --- #11: Zsh Large Deduplicated History & Space-Prefix Privacy ---
-p13n_state_zsh_history() {
-  if [[ -f "$HOME/.config/genesis/zsh.d/15-history.zsh" ]]; then
-    printf 'configured:50k dedup + HIST_IGNORE_SPACE\n'
-  else
-    printf 'missing\n'
-  fi
-}
-
-p13n_apply_zsh_history() {
-  p13n_ensure_zsh_loader
-  cat > "$HOME/.config/genesis/zsh.d/15-history.zsh" <<'EOF'
+p13n_content_zsh_history() {
+  cat <<'EOF'
 HISTSIZE=50000
 SAVEHIST=50000
 setopt SHARE_HISTORY
@@ -220,18 +270,21 @@ setopt HIST_IGNORE_SPACE
 EOF
 }
 
-# --- #10: fzf + bat + fd Keybindings & Common Shell Aliases ---
-p13n_state_zsh_fzf_aliases() {
-  if [[ -f "$HOME/.config/genesis/zsh.d/20-fzf-aliases.zsh" ]]; then
-    printf 'configured:Ctrl+R/Ctrl+T + bat preview + aliases\n'
-  else
-    printf 'missing\n'
-  fi
+p13n_state_zsh_history() {
+  p13n_managed_zsh_mod_state \
+    "$HOME/.config/genesis/zsh.d/15-history.zsh" \
+    p13n_content_zsh_history \
+    '50k dedup + HIST_IGNORE_SPACE'
 }
 
-p13n_apply_zsh_fzf_aliases() {
+p13n_apply_zsh_history() {
   p13n_ensure_zsh_loader
-  cat > "$HOME/.config/genesis/zsh.d/20-fzf-aliases.zsh" <<'EOF'
+  p13n_content_zsh_history > "$HOME/.config/genesis/zsh.d/15-history.zsh"
+}
+
+# --- #10: fzf + bat + fd Keybindings & Common Shell Aliases ---
+p13n_content_zsh_fzf_aliases() {
+  cat <<'EOF'
 if (( $+commands[fd] )); then
   export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
   export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
@@ -250,18 +303,21 @@ alias ...='cd ../..'
 EOF
 }
 
-# --- #13: .NET CLI Telemetry Opt-Out, NoLogo & Tools PATH ---
-p13n_state_dotnet_env() {
-  if [[ -f "$HOME/.config/genesis/zsh.d/30-dotnet-env.zsh" ]]; then
-    printf 'configured:Telemetry Opt-Out + NoLogo + PATH\n'
-  else
-    printf 'missing\n'
-  fi
+p13n_state_zsh_fzf_aliases() {
+  p13n_managed_zsh_mod_state \
+    "$HOME/.config/genesis/zsh.d/20-fzf-aliases.zsh" \
+    p13n_content_zsh_fzf_aliases \
+    'Ctrl+R/Ctrl+T + bat preview + aliases'
 }
 
-p13n_apply_dotnet_env() {
+p13n_apply_zsh_fzf_aliases() {
   p13n_ensure_zsh_loader
-  cat > "$HOME/.config/genesis/zsh.d/30-dotnet-env.zsh" <<'EOF'
+  p13n_content_zsh_fzf_aliases > "$HOME/.config/genesis/zsh.d/20-fzf-aliases.zsh"
+}
+
+# --- #13: .NET CLI Telemetry Opt-Out, NoLogo & Tools PATH ---
+p13n_content_dotnet_env() {
+  cat <<'EOF'
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DOTNET_NOLOGO=1
 for _d in /usr/local/share/dotnet "$HOME/.dotnet" "$HOME/.dotnet/tools"; do
@@ -271,6 +327,18 @@ for _d in /usr/local/share/dotnet "$HOME/.dotnet" "$HOME/.dotnet/tools"; do
 done
 unset _d
 EOF
+}
+
+p13n_state_dotnet_env() {
+  p13n_managed_zsh_mod_state \
+    "$HOME/.config/genesis/zsh.d/30-dotnet-env.zsh" \
+    p13n_content_dotnet_env \
+    'Telemetry Opt-Out + NoLogo + PATH'
+}
+
+p13n_apply_dotnet_env() {
+  p13n_ensure_zsh_loader
+  p13n_content_dotnet_env > "$HOME/.config/genesis/zsh.d/30-dotnet-env.zsh"
 }
 
 # --- #14: ASP.NET Core Local HTTPS Development Certificate ---
@@ -294,23 +362,26 @@ p13n_apply_dotnet_dev_certs() {
 }
 
 # --- #15: mise Activation & pnpm Shortcuts ---
-p13n_state_mise_pnpm() {
-  if [[ -f "$HOME/.config/genesis/zsh.d/40-mise-pnpm.zsh" ]]; then
-    printf 'configured:mise activate + pn/pnx\n'
-  else
-    printf 'missing\n'
-  fi
-}
-
-p13n_apply_mise_pnpm() {
-  p13n_ensure_zsh_loader
-  cat > "$HOME/.config/genesis/zsh.d/40-mise-pnpm.zsh" <<'EOF'
+p13n_content_mise_pnpm() {
+  cat <<'EOF'
 if (( $+commands[mise] )); then
   eval "$(mise activate zsh)"
 fi
 alias pn='pnpm'
 alias pnx='pnpm dlx'
 EOF
+}
+
+p13n_state_mise_pnpm() {
+  p13n_managed_zsh_mod_state \
+    "$HOME/.config/genesis/zsh.d/40-mise-pnpm.zsh" \
+    p13n_content_mise_pnpm \
+    'mise activate + pn/pnx'
+}
+
+p13n_apply_mise_pnpm() {
+  p13n_ensure_zsh_loader
+  p13n_content_mise_pnpm > "$HOME/.config/genesis/zsh.d/40-mise-pnpm.zsh"
 }
 
 # --- #16: VS Code / Cursor Core Full-Stack Extensions ---

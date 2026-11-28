@@ -204,6 +204,14 @@ service_install_config_target() {
       SUMMARY_FAILED+=("$label")
       return 1
       ;;
+    outdated|outdated:*)
+      if [[ -n $apply_fn ]] && "$apply_fn"; then
+        presenter_emit config_status updated "$label" ''
+        return 0
+      fi
+      SUMMARY_FAILED+=("$label")
+      return 1
+      ;;
   esac
 }
 
@@ -266,6 +274,28 @@ service_handle_dotfiles() {
               created_count=$((created_count + 1))
             else
               presenter_emit error "failed to configure $label"
+              SUMMARY_FAILED+=("$label")
+              rc=1
+            fi
+            ;;
+        esac
+        ;;
+      outdated|outdated:*)
+        missing_count=$((missing_count + 1))
+        case $mode in
+          plan)
+            presenter_emit config_status outdated_plan "$label" "${state#outdated:}"
+            ;;
+          check)
+            presenter_emit config_status outdated_check "$label" "${state#outdated:}"
+            rc=1
+            ;;
+          apply)
+            if [[ -n $apply_fn ]] && "$apply_fn"; then
+              presenter_emit config_status updated "$label" ''
+              created_count=$((created_count + 1))
+            else
+              presenter_emit error "failed to update $label"
               SUMMARY_FAILED+=("$label")
               rc=1
             fi

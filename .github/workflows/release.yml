@@ -1,0 +1,58 @@
+name: Release GENESIS
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. v1.0.0)'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check POSIX syntax of install.sh
+        run: sh -n install.sh
+      - name: Run Linux unit tests
+        run: python3 -m unittest discover -s linux/tests -v
+
+  test-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run macOS unit tests
+        run: python3 -m unittest discover -s macos/tests -v
+
+  package-and-release:
+    needs: [test-linux, test-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve release version
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Package release artifacts
+        env:
+          GENESIS_RELEASE_VERSION: ${{ steps.meta.outputs.tag }}
+        run: bash scripts/package-release.sh dist
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.meta.outputs.tag }}" dist/* \
+            --title "GENESIS ${{ steps.meta.outputs.tag }}" \
+            --generate-notes

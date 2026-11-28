@@ -59,6 +59,11 @@ theme_badge_selected() {
   printf '%sselected%s' "$C_MAGENTA_BOLD" "$C_RESET"
 }
 
+theme_badge_update() {
+  local reason=${1:-update available}
+  printf '%s%s%s' "$C_YELLOW" "$reason" "$C_RESET"
+}
+
 theme_badge_unavailable() {
   local reason=$1
   printf '%sunavailable: %s%s' "$C_RED" "$reason" "$C_RESET"

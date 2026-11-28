@@ -164,6 +164,10 @@ ui_build_config_menu() {
           ui_add_menu_row selectable "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" '' "${#CONFIG_ACTION_KEYS[@]}"
           CONFIG_ACTION_KEYS+=("${CFG_KEYS[c_idx]}")
           ;;
+        outdated|outdated:*)
+          ui_add_menu_row selectable "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" 'update available' "${#CONFIG_ACTION_KEYS[@]}"
+          CONFIG_ACTION_KEYS+=("${CFG_KEYS[c_idx]}")
+          ;;
       esac
     done
   done

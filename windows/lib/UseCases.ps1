@@ -205,6 +205,15 @@ function Invoke-GenesisShellProfile {
             Publish-GenesisEvent -EventName 'ConfigStatus' -Payload @{ Status = 'preserved'; Label = $cfg.Label; Note = '' }
         } elseif ($state.StartsWith('configured:')) {
             Publish-GenesisEvent -EventName 'ConfigStatus' -Payload @{ Status = 'configured'; Label = $cfg.Label; Note = $state.Substring(11) }
+        } elseif ($state -eq 'outdated' -or $state.StartsWith('outdated:')) {
+            if ($Mode -eq 'Install' -and $cfg.ApplyIfMissing) {
+                $updatedLabel = & $cfg.ApplyIfMissing
+                Publish-GenesisEvent -EventName 'ConfigStatus' -Payload @{ Status = 'updated'; Label = $updatedLabel; Note = '' }
+            } else {
+                $note = if ($state.StartsWith('outdated:')) { $state.Substring(9) } else { $cfg.Description }
+                Publish-GenesisEvent -EventName 'ConfigStatus' -Payload @{ Status = 'outdated'; Label = $cfg.Label; Note = $note }
+                if ($Mode -eq 'Check') { $ok = $false }
+            }
         } elseif ($state -eq 'missing') {
             if ($Mode -eq 'Install' -and $cfg.ApplyIfMissing) {
                 $createdLabel = & $cfg.ApplyIfMissing

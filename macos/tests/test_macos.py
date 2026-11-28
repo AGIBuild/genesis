@@ -496,6 +496,7 @@ touch "$target/oh-my-zsh.sh"
         self.assertEqual(git_get("alias.unstage"), "reset HEAD --")
         self.assertEqual(git_get("alias.last"), "log -1 HEAD")
         self.assertEqual(git_get("alias.visual"), "!gitk")
+        self.assertEqual(git_get("alias.p"), "pull")
         self.assertEqual(git_get("pull.rebase"), "true")
         self.assertEqual(git_get("push.autosetupremote"), "true")
         self.assertEqual(git_get("diff.tool"), "bc")
@@ -513,6 +514,50 @@ touch "$target/oh-my-zsh.sh"
         self.assertEqual(chk.returncode, 0, chk.stdout + chk.stderr)
         self.assertIn("code-ext:ms-dotnettools.csdevkit", self.log.read_text())
         self.assertIn("dotnet:dev-certs-trust", self.log.read_text())
+
+        # 4. Simulate outdated GENESIS-managed configs (e.g. pre-`p = pull` git-aliases.inc & stale zsh module),
+        #    verify plan/check detect Outdated, and rerun via `setup` TUI updates them while preserving user ~/.zshrc!
+        (self.home / ".config/genesis/git-aliases.inc").write_text("[alias]\n    co = checkout\n")
+        (self.home / ".config/genesis/zsh.d/15-history.zsh").write_text("HISTSIZE=1000\n")
+
+        outdated_plan = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "plan", "--only", "git", "--personalize", "git_aliases,zsh_history"],
+            cwd=real_mac,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(outdated_plan.returncode, 0, outdated_plan.stdout + outdated_plan.stderr)
+        self.assertIn("Outdated: Git Aliases", strip_ansi(outdated_plan.stdout))
+        self.assertIn("Outdated: Zsh History & Privacy", strip_ansi(outdated_plan.stdout))
+
+        outdated_chk = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "check", "--only", "git", "--personalize", "git_aliases,zsh_history"],
+            cwd=real_mac,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(outdated_chk.returncode, 1)
+        self.assertIn("Outdated: Git Aliases", strip_ansi(outdated_chk.stdout))
+
+        # Verify `setup` wizard exposes outdated items as selectable (`update available`) and updates them cleanly!
+        # In test catalog (`self.mac`), Git Aliases & Zsh History & Privacy are in Phase 3 alongside missing items.
+        # Select all ('a') in Phase 3 or skip Phase 1/2 and toggle Git Aliases in Phase 3:
+        rerun_raw = self.run_wizard_steps([
+            ("Selected: 0/6", b"\r"),
+            ("Selected: 0/3", b"\r"),
+            ("Selected: 0/3", b"\x1b[B \x1b[B \r"),
+            ("Create these 2 missing configuration item(s)? [Y/n]:", b"\n"),
+        ])
+        rerun_plain = strip_ansi(rerun_raw)
+        self.assertIn("update available", rerun_plain)
+        self.assertIn("Updated: Git Aliases", rerun_plain)
+        self.assertIn("Updated: Zsh History & Privacy", rerun_plain)
+        self.assertEqual(git_get("alias.p"), "pull")
+        self.assertTrue((self.home / ".zshrc").read_text().startswith(custom_zshrc))
 
     def test_clean_architecture_layer_boundaries_and_open_closed_plugin_registry(self):
         real_mac = Path(__file__).resolve().parents[1]

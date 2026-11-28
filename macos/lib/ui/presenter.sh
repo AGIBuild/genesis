@@ -98,6 +98,9 @@ ui_presenter_handle() {
         created)
           printf '%sCreated:%s %s\n' "$C_GREEN" "$C_RESET" "$label"
           ;;
+        updated)
+          printf '%sUpdated:%s %s\n' "$C_GREEN" "$C_RESET" "$label"
+          ;;
         skipped)
           printf '%sSkipped:%s %s %s(%s)%s\n' "$C_YELLOW" "$C_RESET" "$label" "$C_DIM" "$note" "$C_RESET"
           ;;
@@ -105,8 +108,15 @@ ui_presenter_handle() {
           printf '%sMissing:%s %s %s(will create from template; existing files are never overwritten)%s\n' \
             "$C_YELLOW" "$C_RESET" "$label" "$C_DIM" "$C_RESET"
           ;;
+        outdated_plan)
+          printf '%sOutdated:%s %s %s(will update GENESIS-managed config; user dotfiles preserved)%s\n' \
+            "$C_YELLOW" "$C_RESET" "$label" "$C_DIM" "$C_RESET"
+          ;;
         missing_check)
           printf '%sMissing:%s %s\n' "$C_YELLOW" "$C_RESET" "$label"
+          ;;
+        outdated_check)
+          printf '%sOutdated:%s %s %s(%s)%s\n' "$C_YELLOW" "$C_RESET" "$label" "$C_DIM" "$note" "$C_RESET"
           ;;
       esac
       ;;

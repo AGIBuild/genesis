@@ -1,0 +1,58 @@
+# GENESIS Linux Software Catalog (Ubuntu / Debian — Raspberry Pi & DragonBoard 410c)
+# Columns (pipe-separated):
+#   id | name | profile | auto_source | detect | official_pkg | official_page | desc
+#
+# auto_source:   apt:<pkg> | gh-release:<owner>/<repo>:<bin> | git:<https_url> | -
+# detect:        dpkg:<pkg> | cmd:<bin> | omz:<dir>
+# official_pkg:  https://... (evergreen package/script without hardcoded version) | -
+# official_page: https://...                                                      | -
+
+# --- Base CLI Essentials (lightweight, safe for 1GB RAM / 8GB eMMC SBCs) ---
+git              | Git                | base     | apt:git                                    | dpkg:git                   | - | - | 分布式版本控制系统
+curl             | curl               | base     | apt:curl                                   | dpkg:curl                  | - | - | 命令行 HTTP/HTTPS 网络传输工具
+wget             | wget               | base     | apt:wget                                   | dpkg:wget                  | - | - | 支持断点续传的命令行下载工具
+ca-certificates  | CA Certificates    | base     | apt:ca-certificates                        | dpkg:ca-certificates       | - | - | 系统根证书包，保障 HTTPS 访问与包校验
+tmux             | tmux               | base     | apt:tmux                                   | dpkg:tmux                  | - | - | 终端多路复用器，SSH 断线不丢任务
+vim              | Vim                | base     | apt:vim                                    | dpkg:vim                   | - | - | 轻量可靠的终端文本编辑器
+ripgrep          | ripgrep            | base     | apt:ripgrep                                | cmd:rg                     | - | - | 极速代码全文正则搜索命令行工具
+fd               | fd                 | base     | apt:fd-find                                | dpkg:fd-find               | - | - | 语法直观、极速高亮的文件查找替代工具 (fdfind -> fd)
+bat              | bat                | base     | apt:bat                                    | dpkg:bat                   | - | - | 带语法高亮与行号的 cat 增强工具 (batcat -> bat)
+fzf              | fzf                | base     | gh-release:junegunn/fzf:fzf                | cmd:fzf                    | - | https://github.com/junegunn/fzf/releases | 终端交互式历史命令与文件模糊搜索神器（预编译新版）
+jq               | jq                 | base     | apt:jq                                     | dpkg:jq                    | - | - | 命令行 JSON 解析、过滤与格式化工具
+tree             | tree               | base     | apt:tree                                   | dpkg:tree                  | - | - | 树状目录结构可视化查看工具
+rsync            | rsync              | base     | apt:rsync                                  | dpkg:rsync                 | - | - | 开发板与宿主机间高效增量文件同步工具
+htop             | htop               | base     | apt:htop                                   | dpkg:htop                  | - | - | 交互式 CPU、内存与进程实时监控工具
+ncdu             | ncdu               | base     | apt:ncdu                                   | dpkg:ncdu                  | - | - | 交互式磁盘空间占用分析工具（8GB eMMC 必备）
+
+# --- SBC Hardware, Serial, Network & Low-RAM Operations ---
+picocom          | picocom            | sbc      | apt:picocom                                | dpkg:picocom               | - | - | 极简串口终端调试工具 (UART / USB-TTL)
+usbutils         | usbutils           | sbc      | apt:usbutils                               | dpkg:usbutils              | - | - | USB 设备枚举与排障工具 (lsusb)
+i2c-tools        | i2c-tools          | sbc      | apt:i2c-tools                              | dpkg:i2c-tools             | - | - | I2C 总线扫描与寄存器调试工具 (i2cdetect)
+gpiod            | gpiod              | sbc      | apt:gpiod                                  | dpkg:gpiod                 | - | - | 现代 Linux GPIO 命令行工具集 (gpiodetect/gpioset)
+openssh-server   | OpenSSH Server     | sbc      | apt:openssh-server                         | dpkg:openssh-server        | - | - | SSH 远程登录与安全传输服务
+avahi-daemon     | Avahi mDNS         | sbc      | apt:avahi-daemon                           | dpkg:avahi-daemon          | - | - | 局域网零配置主机名发现 (<hostname>.local)
+iproute2         | iproute2           | sbc      | apt:iproute2                               | dpkg:iproute2              | - | - | 现代 Linux 网络接口与路由诊断工具 (ip/ss)
+dnsutils         | dnsutils           | sbc      | apt:dnsutils                               | dpkg:dnsutils              | - | - | DNS 解析与网络连通排障工具 (dig/nslookup)
+iperf3           | iperf3             | sbc      | apt:iperf3                                 | dpkg:iperf3                | - | - | 网口与 Wi-Fi 吞吐带宽压测工具
+ethtool          | ethtool            | sbc      | apt:ethtool                                | dpkg:ethtool               | - | - | 以太网链路速率与网卡参数诊断工具
+tcpdump          | tcpdump            | sbc      | apt:tcpdump                                | dpkg:tcpdump               | - | - | 命令行网络抓包与协议排障工具
+zram-tools       | zram-tools         | sbc      | apt:zram-tools                             | dpkg:zram-tools            | - | - | 内存压缩交换分区工具（1GB RAM 开发板防 OOM 强烈推荐）
+
+# --- Modern Developer CLI & Build Tools ---
+mise             | mise               | dev      | gh-release:jdx/mise:mise                   | cmd:mise                   | - | https://mise.jdx.dev/installing-mise.html | 多语言运行时与环境变量版本管理器（预编译单二进制）
+uv               | uv                 | dev      | gh-release:astral-sh/uv:uv                 | cmd:uv                     | - | https://docs.astral.sh/uv/getting-started/installation/ | 极速低内存 Python 包与虚拟环境管理器
+gh               | GitHub CLI         | dev      | gh-release:cli/cli:gh                      | cmd:gh                     | - | https://cli.github.com/ | 终端查看/创建 PR、Issue 与下载 Release
+chezmoi          | chezmoi            | dev      | gh-release:twpayne/chezmoi:chezmoi         | cmd:chezmoi                | - | https://www.chezmoi.io/install/ | 跨机器点文件与配置文件状态管理工具
+python3-venv     | Python 3 venv      | dev      | apt:python3-venv                           | dpkg:python3-venv          | - | - | Python 3 标准虚拟环境支持
+build-essential  | build-essential    | dev      | apt:build-essential                        | dpkg:build-essential       | - | - | GCC/G++/Make 基础 C/C++ 编译工具链（约 200MB）
+
+# --- Heavy Runtimes & Containers (recommended for Raspberry Pi >=2GB RAM) ---
+docker           | Docker Engine      | runtime  | apt:docker.io                              | dpkg:docker.io             | - | https://docs.docker.com/engine/install/ | 容器运行时（树莓派推荐，410c 1GB 内存慎选）
+docker-compose   | Docker Compose     | runtime  | apt:docker-compose-v2                      | dpkg:docker-compose-v2     | - | https://docs.docker.com/compose/install/ | Docker 多容器编排插件
+nodejs           | Node.js            | runtime  | apt:nodejs                                 | cmd:node                   | - | https://nodejs.org/en/download | JavaScript 服务端运行时（也可用 mise 安装新版）
+dotnet-sdk       | .NET SDK           | runtime  | -                                          | cmd:dotnet                 | - | https://learn.microsoft.com/dotnet/core/install/linux | 跨平台 .NET ARM64 编译与运行时（树莓派推荐）
+
+# --- Optional Shell Enhancements ---
+zsh              | Zsh                | shell    | apt:zsh                                    | dpkg:zsh                   | - | - | 可选现代交互式 Shell
+starship         | Starship Prompt    | shell    | gh-release:starship/starship:starship      | cmd:starship               | - | https://starship.rs/ | 极速轻量跨 Bash/Zsh 终端提示符（单二进制，不依赖 Git）
+oh-my-zsh        | Oh My Zsh          | shell    | git:https://github.com/ohmyzsh/ohmyzsh.git | omz:~/.oh-my-zsh           | - | - | Zsh 插件、补全与终端主题配置管理框架

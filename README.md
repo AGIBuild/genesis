@@ -1,58 +1,88 @@
 # GENESIS
 
-从零恢复你的工作环境。一个仓库，两套独立的装机方案，各自采用分层 Clean Architecture（Domain / Use Cases / Adapters / UI）与单一声明式软件目录。
+面向 **macOS**、**Windows** 与 **Linux（树莓派 Ubuntu / DragonBoard 410c Debian）** 的新机初始化与开发环境恢复工具。
 
-| 平台 | 指南 | 实现 | 软件清单（单一数据源） |
-| --- | --- | --- | --- |
-| macOS | [macOS 指南](macos/README.md) | Bash、Homebrew、chezmoi | [macos/catalog/software.list](macos/catalog/software.list) |
-| Windows | [Windows 指南](windows/README.md) | PowerShell、WinGet | [windows/catalog/software.json](windows/catalog/software.json) |
+## 解决什么问题
 
-## 核心设计原则
+每次换新电脑、重装系统或烧录新开发板，都要花大量时间手动查找、下载工具，并重新配置 Git、终端、运行时与系统运维项。GENESIS 将整套装机流程收敛为一个可重复执行的交互式向导与无头命令行工具：
 
-- **始终安装最新版本、零硬编码版本号**：软件目录与代码严禁硬编码具体版本号（如 `@10`、`.2022` 或带版本号的下载链接），领域校验层会主动拦截版本锁死配置；安装前自动同步最新包索引（`brew update` / `winget source update`），并对分大版本发布的 WinGet 包（如 `Microsoft.DotNet.SDK.*`、`ScooterSoftware.BeyondCompare.*`）动态解析最新正式大版本。同时对本机**已安装**的软件保持跳过不覆盖。
-- **两阶段彩色交互选择（macOS 与 Windows 对齐）**：
-  1. **自动安装阶段**：按分组列出软件，实时检测已安装状态与版本号，并使用**语义化色彩**区分**已安装（绿色）**、**版本号（青色）**、**未安装（黄色）**、**已勾选待装（亮品红）**与**不可用/失败（红色）**。使用 **方向键 `↑`/`↓` 移动光标（小窗口自动平滑滚屏）、`Space` 单项勾选、`g` 当前分组整组勾选、`a` 全选切换、`Enter` 确认、`q`/`Esc` 退出**。
-  2. **官方下载阶段**：自动安装完成后重新检测状态，仅对尚未安装的应用提供官方安装包（DMG / Installer）或官方下载页勾选引导。
-- **严格防覆盖与配置安全**：已安装的软件绝不重装或覆盖；已存在的配置文件（`~/.zshrc`、`~/.gitconfig`、PowerShell `$PROFILE`）一律标记为 `existing file preserved` 自动保留，**绝不覆盖**，仅对全新缺失的配置项提供方向键+空格逐个勾选创建。
+- **按需勾选，一目了然**：自动检测本机已安装软件与版本号，跳过已装项，只安装缺失软件。
+- **多渠道兜底**：支持各平台原生包管理器（Homebrew / WinGet / APT）、GitHub Releases 预编译单二进制（自动识别 `arm64`/`amd64`/`armhf`，适配老版本 Debian 源）及官方下载页引导。
+- **新机器零 Git 一键启动**：提供 POSIX `sh` 一键引导脚本与精简 Release 归档（含 SHA256 校验与 `.deb` 包），新刷好的开发板无需预装 Git 即可一行命令启动。
+- **配置免重配且绝不覆盖**：一键补齐 Git 别名与分支策略、Bash / Zsh / PowerShell 自动补全与历史隐私保护、`batcat`/`fdfind` 软链映射、`tmux` / `zram` / `mDNS` 开发板优化、`.NET` 环境与编辑器扩展，**已有软件与个人配置文件一律原样保留，绝不覆盖**。
 
-## 内置软件清单总览
+## 快速开始
 
-| 分组 | 软件 | 平台 | 一句话用途说明 |
-| --- | --- | --- | --- |
-| **`base`** | **Git** / **ripgrep** / **chezmoi** | 双端（chezmoi 仅 macOS） | 版本控制、极速代码全文搜索与跨机配置管理基础工具 |
-| **`dotnet`** | **.NET SDK** | 双端 | 跨平台 .NET 核心编译与运行时（自动安装最新正式版） |
-| **`dotnet`** | **Visual Studio Professional** | 仅 Windows | Windows 专业级 .NET 调试、性能剖析与桌面开发 IDE |
-| **`dotnet`** | **ILSpy** | 双端 | 开源 .NET 程序集与 NuGet 包反编译查看器 |
-| **`dotnet`** | **`dotnet-ef`** / **`dotnet-outdated-tool`** | 双端 | EF Core 数据库迁移工具与过期 NuGet 依赖扫描升级工具 |
-| **`dotnet`** | **`dotnet-counters`** / **`trace`** / **`dump`** | 双端 | .NET 实时指标监控、火焰图采样与内存转储泄漏分析三件套 |
-| **`ai`** | **GitHub Copilot CLI** | 双端 | 终端原生 GitHub Copilot 编程智能体 |
-| **`ai`** | **Cursor** + **Cursor CLI** | 双端 | AI 原生代码编辑器与命令行编程智能体 (`cursor-agent`) |
-| **`ai`** | **DeepSeek Harness** | 双端 | 插件化 AI Agent 桌面工作台 |
-| **`ai`** | **Bionic** | 双端 | LM Studio 出品的本地与开源模型 AI Agent 桌面端 |
-| **`dev`** | **Node.js** / **pnpm** / **mise** | 双端（mise 仅 macOS） | 前端工程化运行时、高速 Monorepo 包管理与多版本管理器 |
-| **`dev`** | **Visual Studio Code** | 双端 | 轻量全能的主力代码编辑器 |
-| **`dev`** | **OrbStack** | 仅 macOS | 启动极快、低内存占用的 macOS 容器与 Linux 环境 |
-| **`dev`** | **DBeaver Community** / **Bruno** | 双端 | 免费跨平台多数据库图形客户端与 Git 友好的开源 API 调试工具 |
-| **`dev`** | **GitHub CLI (`gh`)** | 双端 | 终端查看/创建 PR、Issue 与排查 GitHub Actions |
-| **`dev`** | **iTerm2** / **Windows Terminal** + **PowerShell** | macOS / Windows | 现代多标签分屏终端模拟器与跨平台 PowerShell 环境 |
-| **`dev`** | **JetBrainsMono Nerd Font** | 双端 | 支持终端图标与代码连字的编程等宽字体 |
-| **`dev`** | **Beyond Compare** | 双端 | 强大的文件夹同步对比与三方代码合并工具 |
-| **`dev`** | **FFmpeg** + **`yt-dlp`** | 双端 | 全能音视频转码处理与在线流媒体/字幕高清下载提取组合 |
-| **`dev`** | **`jq`** / **`fzf`** / **`fd`** / **`bat`** | 双端 | 命令行 JSON 处理、交互模糊搜索、极速查找与高亮查看四件套 |
-| **`personal`** | **1Password** | 双端 | 跨平台密码、Passkey 与 SSH 密钥安全管理器 |
-| **`personal`** | **Rectangle** / **PowerToys** | macOS / Windows | 快捷键窗口分屏布局管理与系统效率增强套件 |
-| **`personal`** | **Google Chrome** / **网易云音乐** | 双端 | 主力前端调试浏览器与在线音乐流媒体桌面客户端 |
-| **`shell`** | **Oh My Zsh** | 仅 macOS | Zsh 插件、补全与终端主题配置管理框架 |
+### Linux（树莓派 Ubuntu / DragonBoard 410c Debian）— 零 Git 一键启动
 
-## 工具配置与系统个性化一览（第 3 阶段可逐项勾选，绝不覆盖已有配置）
+```sh
+# 交互式装机向导
+curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh
 
-- **Git 工作流与别名**（双端）：配置 [Pro Git 官方经典别名](https://git-scm.com/book/ms/v2/Git-Basics-Git-Aliases)（`co`/`br`/`ci`/`st`/`unstage`/`last`/`visual`）与高频短命令（`sw`/`cob`/`cm`/`ca`/`undo`/`lg`）、现代分支策略（`main` / `pull.rebase` / `autoStash` / `autoSetupRemote` / `fetch.prune`）、**Beyond Compare 默认 Diff/Merge 集成**以及全局 `~/.gitignore_global`（均通过 `~/.config/genesis/*.inc` 模块化 `include.path` 挂载，不破坏已有 `~/.gitconfig`）。
-- **终端增强与隐私历史**（macOS Zsh / Windows PowerShell）：macOS 自动安装并启用 Oh My Zsh **`zsh-autosuggestions` + `zsh-syntax-highlighting`**；Windows 开启 **`PSReadLine` 历史预测与菜单补全**；双端配置 **50,000 条去重历史 + 空格开头命令隐私过滤**，并打通 `fzf` + `bat` + `fd` 高亮预览及 `ll`/`la`/`..`/`...` 快捷命令。
-- **全栈开发与系统级偏好**（双端）：默认关闭 `.NET` 遥测与横幅并挂载全局工具 `PATH`、一键生成并信任 **ASP.NET Core HTTPS 本地开发证书**、激活 `mise` 与 `pn`/`pnx` 快捷别名、一键为 **VS Code / Cursor** 补齐核心全栈扩展（C# Dev Kit、ESLint、Prettier、EditorConfig、GitLens、Containers），以及可选应用 **macOS（Finder 扩展名/路径栏、禁外部盘 `.DS_Store`、键盘加速）** 与 **Windows（显示扩展名/隐藏文件、开启 >260 字符长路径与开发者模式引导）** 开发者系统偏好。
+# 无头开发板 / cloud-init 全自动安装（支持 --mirror tuna|ustc|aliyun）
+curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh -s -- apply --profile base,sbc --personalize all --yes
+```
 
-## 交互式安装
+> 详见 [Linux 使用说明](./linux/README.md)（包含 `cloud-init` 烧录自动装机、国内源加速与 `.deb` 安装）。
 
-- macOS：`./macos/bootstrap.sh setup`
-- Windows：`.\windows\Setup.ps1 -Action Setup`
+### macOS
 
-根目录没有统一入口。两边的软件目录、配置和实现独立演进、互不耦合。
+```sh
+# 方式一：一键安装并启动
+curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh
+
+# 方式二：克隆仓库后本地运行
+./macos/bootstrap.sh setup
+```
+
+> 前置条件：首次使用请先安装 [Homebrew](https://brew.sh/)（若仅使用官方下载页引导也可直接运行）。详见 [macOS 使用说明](./macos/README.md)。
+
+### Windows
+
+```powershell
+.\windows\Setup.ps1 -Action Setup
+```
+
+> 前置条件：Windows PowerShell 5.1 或 PowerShell 7，并确保 `winget` 可用。详见 [Windows 使用说明](./windows/README.md)。
+
+### 交互操作快捷键
+
+| 按键 | 作用 |
+| :--- | :--- |
+| `↑` / `↓`（或 `k` / `j`） | 上下移动光标 |
+| `Space`（空格） | 勾选 / 取消当前项 |
+| `g` | 勾选 / 取消当前所在分组的全部待装项 |
+| `a` | 全选 / 取消全选 |
+| `Enter` | 确认执行当前阶段（未勾选任何项时直接跳过本阶段） |
+| `q` / `Esc` | 随时安全退出 |
+
+## 命令行模式（预览 / 指定安装 / 验收）
+
+除交互式向导外，也支持直接通过参数执行只读预览、指定安装和装机验收：
+
+```sh
+# Linux (Ubuntu / Debian SBC)
+./linux/bootstrap.sh plan --profile base,sbc,dev --personalize all
+./linux/bootstrap.sh apply --profile base,sbc --mirror tuna --personalize all --yes
+./linux/bootstrap.sh check --profile base,sbc
+
+# macOS
+./macos/bootstrap.sh plan --profile dotnet --profile ai --profile dev
+./macos/bootstrap.sh apply --only git,dotnet-sdk,cursor
+./macos/bootstrap.sh check --profile dotnet --profile dev
+```
+
+```powershell
+# Windows
+.\windows\Setup.ps1 -Action Plan -Profile DotNet,AI,Dev
+.\windows\Setup.ps1 -Action Install -Only git,dotnet-sdk,cursor
+.\windows\Setup.ps1 -Action Check -Profile DotNet,Dev
+```
+
+## 自定义软件与扩展清单
+
+增减软件无需修改脚本，直接编辑对应平台的清单文件即可：
+
+- **Linux 软件清单**：[linux/catalog/software.list](./linux/catalog/software.list)
+- **macOS 软件清单**：[macos/catalog/software.list](./macos/catalog/software.list)（编辑器扩展：[macos/catalog/editor-extensions.list](./macos/catalog/editor-extensions.list)）
+- **Windows 软件清单**：[windows/catalog/software.json](./windows/catalog/software.json)（编辑器扩展：[windows/catalog/editor-extensions.json](./windows/catalog/editor-extensions.json)）

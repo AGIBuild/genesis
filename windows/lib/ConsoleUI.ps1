@@ -268,8 +268,10 @@ function Register-GenesisConsolePresenter {
                     'preserved'  { Write-Host "$($t.Green)Installed:$($t.Reset) $($Payload.Label) ($($t.Cyan)existing file preserved · never overwritten$($t.Reset))" }
                     'configured' { Write-Host "$($t.Green)Installed:$($t.Reset) $($Payload.Label) ($($t.Cyan)$($Payload.Note)$($t.Reset))" }
                     'created'    { Write-Host "$($t.Green)Created:$($t.Reset) $($Payload.Label)" }
+                    'updated'    { Write-Host "$($t.Green)Updated:$($t.Reset) $($Payload.Label)" }
                     'skipped'    { Write-Host "$($t.Yellow)Skipped:$($t.Reset) $($Payload.Label) $($t.Dim)($($Payload.Note))$($t.Reset)" }
                     'missing'    { Write-Host "$($t.Yellow)Missing:$($t.Reset) $($Payload.Label) ($($Payload.Note))" }
+                    'outdated'   { Write-Host "$($t.Yellow)Outdated:$($t.Reset) $($Payload.Label) ($($Payload.Note))" }
                 }
             }
         }
@@ -357,7 +359,7 @@ function Invoke-GenesisCheckboxMenu {
                 $rowToSel[$i] = $selectableIndices.Count
                 $selectableIndices.Add($i)
                 $selectableGroups.Add($curGrp)
-                'not installed'
+                if ($Rows[$i].Extra) { [string]$Rows[$i].Extra } else { 'not installed' }
             }
         }
         $sw = (Get-GenesisDisplayWidth $stTxt) + 2
@@ -448,6 +450,10 @@ function Invoke-GenesisCheckboxMenu {
                         $box = "$($Theme.MagentaBold)[●]$($Theme.Reset)"
                         $badge = "$($Theme.MagentaBold)selected$($Theme.Reset)"
                         $plainStatus = 'selected'
+                    } elseif ($row.Extra) {
+                        $box = '[ ]'
+                        $badge = "$($Theme.Yellow)$($row.Extra)$($Theme.Reset)"
+                        $plainStatus = [string]$row.Extra
                     } else {
                         $box = '[ ]'
                         $badge = "$($Theme.Yellow)not installed$($Theme.Reset)"
@@ -657,6 +663,8 @@ function Invoke-GenesisSetupWizard {
                 $configRows.Add([pscustomobject]@{ Type = 'installed'; Label = $cfg.Label; Source = $cfg.Description; Extra = 'existing file preserved'; Item = $cfg })
             } elseif ($state.StartsWith('configured:')) {
                 $configRows.Add([pscustomobject]@{ Type = 'installed'; Label = $cfg.Label; Source = $cfg.Description; Extra = $state.Substring(11); Item = $cfg })
+            } elseif ($state -eq 'outdated' -or $state.StartsWith('outdated:')) {
+                $configRows.Add([pscustomobject]@{ Type = 'selectable'; Label = $cfg.Label; Source = $cfg.Description; Extra = 'update available'; Item = $cfg })
             } else {
                 $configRows.Add([pscustomobject]@{ Type = 'selectable'; Label = $cfg.Label; Source = $cfg.Description; Extra = ''; Item = $cfg })
             }

@@ -48,6 +48,55 @@ Remove-Variable genesisPwshDir -ErrorAction SilentlyContinue
     return $modDir
 }
 
+function Test-GenesisPowerShellModuleLoader {
+    if (-not $PROFILE.CurrentUserAllHosts) { return $true }
+    $target = $PROFILE.CurrentUserAllHosts
+    if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { return $false }
+    return ([string](Get-Content -LiteralPath $target -Raw) -like '*.config*genesis*pwsh.d*')
+}
+
+function Test-GenesisManagedFileMatches {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$ExpectedContent
+    )
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    $actual = ([string](Get-Content -LiteralPath $Path -Raw -Encoding UTF8)).Replace("`r`n", "`n").TrimEnd()
+    $expected = $ExpectedContent.Replace("`r`n", "`n").TrimEnd()
+    return ($actual -ceq $expected)
+}
+
+function Get-GenesisManagedGitIncState {
+    param(
+        [Parameter(Mandatory)][string]$FilePath,
+        [Parameter(Mandatory)][string]$IncludePath,
+        [Parameter(Mandatory)][string]$ExpectedContent,
+        [Parameter(Mandatory)][string]$ConfiguredNote
+    )
+    if (-not (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) { return 'unavailable:git not available' }
+    $hasInclude = Test-GenesisGitInclude -IncludePath $IncludePath
+    if (-not (Test-Path -LiteralPath $FilePath -PathType Leaf) -and -not $hasInclude) {
+        return 'missing'
+    }
+    if ((Test-GenesisManagedFileMatches -Path $FilePath -ExpectedContent $ExpectedContent) -and $hasInclude) {
+        return "configured:$ConfiguredNote"
+    }
+    return "outdated:$ConfiguredNote"
+}
+
+function Get-GenesisManagedPwshModState {
+    param(
+        [Parameter(Mandatory)][string]$FilePath,
+        [Parameter(Mandatory)][string]$ExpectedContent,
+        [Parameter(Mandatory)][string]$ConfiguredNote
+    )
+    if (-not (Test-Path -LiteralPath $FilePath -PathType Leaf)) { return 'missing' }
+    if ((Test-GenesisManagedFileMatches -Path $FilePath -ExpectedContent $ExpectedContent) -and (Test-GenesisPowerShellModuleLoader)) {
+        return "configured:$ConfiguredNote"
+    }
+    return "outdated:$ConfiguredNote"
+}
+
 function Find-WindowsVSCodeCli {
     $cmd = Get-Command code.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $cmd) { $cmd = Get-Command code -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 }
@@ -103,22 +152,7 @@ function Register-GenesisPersonalizationPlugins {
         }
 
     # --- #1: Git Aliases (Pro Git Book + workflow extensions) ---
-    Register-GenesisConfigTarget -Key 'git_aliases' -Group 'git' `
-        -Label 'Git Aliases' -Description '配置 Pro Git 官方经典别名 (co/br/ci/st/unstage/last) 与扩展短命令' `
-        -InteractiveOnly $true `
-        -GetState {
-            if (-not (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) { return 'unavailable:git not available' }
-            $inc = Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'git-aliases.inc'
-            if ((Test-Path -LiteralPath $inc -PathType Leaf) -and (Test-GenesisGitInclude -IncludePath '~/.config/genesis/git-aliases.inc')) {
-                return 'configured:Pro Git + workflow aliases'
-            }
-            return 'missing'
-        } `
-        -ApplyIfMissing {
-            $dir = Join-Path (Join-Path $HOME '.config') 'genesis'
-            [void][IO.Directory]::CreateDirectory($dir)
-            $inc = Join-Path $dir 'git-aliases.inc'
-            @"
+    $gitAliasesContent = @"
 # Managed by GENESIS — canonical Pro Git Book aliases (https://git-scm.com/book/ms/v2/Git-Basics-Git-Aliases) + extensions
 [alias]
     co = checkout
@@ -128,34 +162,33 @@ function Register-GenesisPersonalizationPlugins {
     unstage = reset HEAD --
     last = log -1 HEAD
     visual = !gitk
+    p = pull
     sw = switch
     cob = switch -c
     cm = commit -m
     ca = commit --amend --no-edit
     undo = reset --soft HEAD~1
     lg = log --graph --abbrev-commit --decorate --format=format:%C(auto)%h%d %s %C(dim)(%cr, %an) --all
-"@ | Set-Content -LiteralPath $inc -Encoding UTF8
-            if (-not (Add-GenesisGitInclude -IncludePath '~/.config/genesis/git-aliases.inc')) { throw 'Failed to register git-aliases.inc' }
-            return 'Git Aliases'
-        }
-
-    # --- #2: Git Workflow ---
-    Register-GenesisConfigTarget -Key 'git_workflow' -Group 'git' `
-        -Label 'Git Workflow' -Description '默认 main 分支、pull 自动变基暂存与 push 自动关联远程分支' `
+"@
+    Register-GenesisConfigTarget -Key 'git_aliases' -Group 'git' `
+        -Label 'Git Aliases' -Description '配置 Pro Git 官方经典别名 (co/br/ci/st/unstage/last) 与扩展短命令' `
         -InteractiveOnly $true `
         -GetState {
-            if (-not (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) { return 'unavailable:git not available' }
-            $inc = Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'git-workflow.inc'
-            if ((Test-Path -LiteralPath $inc -PathType Leaf) -and (Test-GenesisGitInclude -IncludePath '~/.config/genesis/git-workflow.inc')) {
-                return 'configured:rebase + autoStash + autoSetupRemote'
-            }
-            return 'missing'
-        } `
+            $inc = Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'git-aliases.inc'
+            return (Get-GenesisManagedGitIncState -FilePath $inc -IncludePath '~/.config/genesis/git-aliases.inc' `
+                -ExpectedContent $gitAliasesContent -ConfiguredNote 'Pro Git + workflow aliases')
+        }.GetNewClosure() `
         -ApplyIfMissing {
             $dir = Join-Path (Join-Path $HOME '.config') 'genesis'
             [void][IO.Directory]::CreateDirectory($dir)
-            $inc = Join-Path $dir 'git-workflow.inc'
-            @"
+            $inc = Join-Path $dir 'git-aliases.inc'
+            $gitAliasesContent | Set-Content -LiteralPath $inc -Encoding UTF8
+            if (-not (Add-GenesisGitInclude -IncludePath '~/.config/genesis/git-aliases.inc')) { throw 'Failed to register git-aliases.inc' }
+            return 'Git Aliases'
+        }.GetNewClosure()
+
+    # --- #2: Git Workflow ---
+    $gitWorkflowContent = @"
 [init]
     defaultBranch = main
 [pull]
@@ -166,40 +199,39 @@ function Register-GenesisPersonalizationPlugins {
     autoSetupRemote = true
 [fetch]
     prune = true
-"@ | Set-Content -LiteralPath $inc -Encoding UTF8
-            if (-not (Add-GenesisGitInclude -IncludePath '~/.config/genesis/git-workflow.inc')) { throw 'Failed to register git-workflow.inc' }
-            return 'Git Workflow'
-        }
-
-    # --- #4: Git Beyond Compare Integration ---
-    Register-GenesisConfigTarget -Key 'git_bc' -Group 'git' `
-        -Label 'Git Beyond Compare' -Description '将 Beyond Compare 配置为 Git 默认图形化 Diff / Merge 工具' `
+"@
+    Register-GenesisConfigTarget -Key 'git_workflow' -Group 'git' `
+        -Label 'Git Workflow' -Description '默认 main 分支、pull 自动变基暂存与 push 自动关联远程分支' `
         -InteractiveOnly $true `
         -GetState {
-            if (-not (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) { return 'unavailable:git not available' }
-            $inc = Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'git-bc.inc'
-            if ((Test-Path -LiteralPath $inc -PathType Leaf) -and (Test-GenesisGitInclude -IncludePath '~/.config/genesis/git-bc.inc')) {
-                return 'configured:diff.tool & merge.tool = bc'
-            }
-            return 'missing'
-        } `
+            $inc = Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'git-workflow.inc'
+            return (Get-GenesisManagedGitIncState -FilePath $inc -IncludePath '~/.config/genesis/git-workflow.inc' `
+                -ExpectedContent $gitWorkflowContent -ConfiguredNote 'rebase + autoStash + autoSetupRemote')
+        }.GetNewClosure() `
         -ApplyIfMissing {
             $dir = Join-Path (Join-Path $HOME '.config') 'genesis'
             [void][IO.Directory]::CreateDirectory($dir)
-            $inc = Join-Path $dir 'git-bc.inc'
-            $bcPathLine = ''
-            if ($env:ProgramFiles) {
-                $bcCandidates = @(Get-ChildItem -LiteralPath $env:ProgramFiles -Filter 'Beyond Compare*' -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
-                foreach ($c in $bcCandidates) {
-                    $exe = Join-Path $c.FullName 'BComp.exe'
-                    if (Test-Path -LiteralPath $exe -PathType Leaf) {
-                        $escaped = $exe.Replace('\', '/')
-                        $bcPathLine = "    path = `"$escaped`""
-                        break
-                    }
+            $inc = Join-Path $dir 'git-workflow.inc'
+            $gitWorkflowContent | Set-Content -LiteralPath $inc -Encoding UTF8
+            if (-not (Add-GenesisGitInclude -IncludePath '~/.config/genesis/git-workflow.inc')) { throw 'Failed to register git-workflow.inc' }
+            return 'Git Workflow'
+        }.GetNewClosure()
+
+    # --- #4: Git Beyond Compare Integration ---
+    $getGitBcContent = {
+        $bcPathLine = ''
+        if ($env:ProgramFiles) {
+            $bcCandidates = @(Get-ChildItem -LiteralPath $env:ProgramFiles -Filter 'Beyond Compare*' -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+            foreach ($c in $bcCandidates) {
+                $exe = Join-Path $c.FullName 'BComp.exe'
+                if (Test-Path -LiteralPath $exe -PathType Leaf) {
+                    $escaped = $exe.Replace('\', '/')
+                    $bcPathLine = "    path = `"$escaped`""
+                    break
                 }
             }
-            @"
+        }
+        @"
 [diff]
     tool = bc
 [difftool]
@@ -215,47 +247,50 @@ $bcPathLine
 [mergetool "bc"]
     trustExitCode = true
 $bcPathLine
-"@ | Set-Content -LiteralPath $inc -Encoding UTF8
-            if (-not (Add-GenesisGitInclude -IncludePath '~/.config/genesis/git-bc.inc')) { throw 'Failed to register git-bc.inc' }
-            return 'Git Beyond Compare'
-        }
-
-    # --- #9: PowerShell PSReadLine Prediction & Keybindings ---
-    Register-GenesisConfigTarget -Key 'ps_readline' -Group 'shell & runtime' `
-        -Label 'PSReadLine Prediction' -Description '开启历史预测补全、上下键前缀搜索与 Tab 可视化菜单补全' `
+"@
+    }
+    Register-GenesisConfigTarget -Key 'git_bc' -Group 'git' `
+        -Label 'Git Beyond Compare' -Description '将 Beyond Compare 配置为 Git 默认图形化 Diff / Merge 工具' `
         -InteractiveOnly $true `
         -GetState {
-            $mod = Join-Path (Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'pwsh.d') '10-psreadline.ps1'
-            if (Test-Path -LiteralPath $mod -PathType Leaf) { return 'configured:HistoryAndPlugin + MenuComplete' }
-            return 'missing'
-        } `
+            $inc = Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'git-bc.inc'
+            return (Get-GenesisManagedGitIncState -FilePath $inc -IncludePath '~/.config/genesis/git-bc.inc' `
+                -ExpectedContent (& $getGitBcContent) -ConfiguredNote 'diff.tool & merge.tool = bc')
+        }.GetNewClosure() `
         -ApplyIfMissing {
-            $modDir = Ensure-GenesisPowerShellModuleLoader
-            $mod = Join-Path $modDir '10-psreadline.ps1'
-            @'
+            $dir = Join-Path (Join-Path $HOME '.config') 'genesis'
+            [void][IO.Directory]::CreateDirectory($dir)
+            $inc = Join-Path $dir 'git-bc.inc'
+            (& $getGitBcContent) | Set-Content -LiteralPath $inc -Encoding UTF8
+            if (-not (Add-GenesisGitInclude -IncludePath '~/.config/genesis/git-bc.inc')) { throw 'Failed to register git-bc.inc' }
+            return 'Git Beyond Compare'
+        }.GetNewClosure()
+
+    # --- #9: PowerShell PSReadLine Prediction & Keybindings ---
+    $psReadLineContent = @'
 if (Get-Module -ListAvailable -Name PSReadLine) {
     try { Set-PSReadLineOption -PredictionSource HistoryAndPlugin -ErrorAction Stop } catch {}
     Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
     Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
     Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
 }
-'@ | Set-Content -LiteralPath $mod -Encoding UTF8
-            return 'PSReadLine Prediction'
-        }
-
-    # --- #11: PowerShell Large History & Space-Prefix Privacy ---
-    Register-GenesisConfigTarget -Key 'ps_history' -Group 'shell & runtime' `
-        -Label 'PowerShell History' -Description '50,000 条去重历史 + 空格开头敏感命令自动不记入历史' `
+'@
+    Register-GenesisConfigTarget -Key 'ps_readline' -Group 'shell & runtime' `
+        -Label 'PSReadLine Prediction' -Description '开启历史预测补全、上下键前缀搜索与 Tab 可视化菜单补全' `
         -InteractiveOnly $true `
         -GetState {
-            $mod = Join-Path (Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'pwsh.d') '15-history.ps1'
-            if (Test-Path -LiteralPath $mod -PathType Leaf) { return 'configured:50k dedup + space-prefix filter' }
-            return 'missing'
-        } `
+            $mod = Join-Path (Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'pwsh.d') '10-psreadline.ps1'
+            return (Get-GenesisManagedPwshModState -FilePath $mod -ExpectedContent $psReadLineContent -ConfiguredNote 'HistoryAndPlugin + MenuComplete')
+        }.GetNewClosure() `
         -ApplyIfMissing {
             $modDir = Ensure-GenesisPowerShellModuleLoader
-            $mod = Join-Path $modDir '15-history.ps1'
-            @'
+            $mod = Join-Path $modDir '10-psreadline.ps1'
+            $psReadLineContent | Set-Content -LiteralPath $mod -Encoding UTF8
+            return 'PSReadLine Prediction'
+        }.GetNewClosure()
+
+    # --- #11: PowerShell Large History & Space-Prefix Privacy ---
+    $psHistoryContent = @'
 if (Get-Module -ListAvailable -Name PSReadLine) {
     Set-PSReadLineOption -MaximumHistoryCount 50000 -HistoryNoDuplicates
     Set-PSReadLineOption -AddToHistoryHandler {
@@ -263,23 +298,23 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
         return (-not $line.StartsWith(' '))
     }
 }
-'@ | Set-Content -LiteralPath $mod -Encoding UTF8
-            return 'PowerShell History'
-        }
-
-    # --- #10: fzf + bat + fd Shell Integration & Aliases ---
-    Register-GenesisConfigTarget -Key 'ps_fzf_aliases' -Group 'shell & runtime' `
-        -Label 'fzf + bat + fd Shell' -Description '配置 fd 极速检索、bat 语法高亮预览与 ll/la/../... 快捷函数' `
+'@
+    Register-GenesisConfigTarget -Key 'ps_history' -Group 'shell & runtime' `
+        -Label 'PowerShell History' -Description '50,000 条去重历史 + 空格开头敏感命令自动不记入历史' `
         -InteractiveOnly $true `
         -GetState {
-            $mod = Join-Path (Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'pwsh.d') '20-fzf-aliases.ps1'
-            if (Test-Path -LiteralPath $mod -PathType Leaf) { return 'configured:fd + bat preview + navigation' }
-            return 'missing'
-        } `
+            $mod = Join-Path (Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'pwsh.d') '15-history.ps1'
+            return (Get-GenesisManagedPwshModState -FilePath $mod -ExpectedContent $psHistoryContent -ConfiguredNote '50k dedup + space-prefix filter')
+        }.GetNewClosure() `
         -ApplyIfMissing {
             $modDir = Ensure-GenesisPowerShellModuleLoader
-            $mod = Join-Path $modDir '20-fzf-aliases.ps1'
-            @'
+            $mod = Join-Path $modDir '15-history.ps1'
+            $psHistoryContent | Set-Content -LiteralPath $mod -Encoding UTF8
+            return 'PowerShell History'
+        }.GetNewClosure()
+
+    # --- #10: fzf + bat + fd Shell Integration & Aliases ---
+    $psFzfContent = @'
 if (Get-Command fd -CommandType Application -ErrorAction SilentlyContinue) {
     $env:FZF_DEFAULT_COMMAND = 'fd --type f --hidden --follow --exclude .git'
     $env:FZF_CTRL_T_COMMAND = $env:FZF_DEFAULT_COMMAND
@@ -291,23 +326,23 @@ function ll { Get-ChildItem -Force @args }
 function la { Get-ChildItem -Force @args }
 function .. { Set-Location .. }
 function ... { Set-Location ..\.. }
-'@ | Set-Content -LiteralPath $mod -Encoding UTF8
-            return 'fzf + bat + fd Shell'
-        }
-
-    # --- #13: .NET CLI Telemetry Opt-Out, NoLogo & Tools PATH ---
-    Register-GenesisConfigTarget -Key 'dotnet_env' -Group 'shell & runtime' `
-        -Label '.NET CLI Environment' -Description '默认关闭 .NET 遥测与启动横幅，自动挂载全局工具 PATH' `
+'@
+    Register-GenesisConfigTarget -Key 'ps_fzf_aliases' -Group 'shell & runtime' `
+        -Label 'fzf + bat + fd Shell' -Description '配置 fd 极速检索、bat 语法高亮预览与 ll/la/../... 快捷函数' `
         -InteractiveOnly $true `
         -GetState {
-            $mod = Join-Path (Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'pwsh.d') '30-dotnet-env.ps1'
-            if (Test-Path -LiteralPath $mod -PathType Leaf) { return 'configured:Telemetry Opt-Out + NoLogo + PATH' }
-            return 'missing'
-        } `
+            $mod = Join-Path (Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'pwsh.d') '20-fzf-aliases.ps1'
+            return (Get-GenesisManagedPwshModState -FilePath $mod -ExpectedContent $psFzfContent -ConfiguredNote 'fd + bat preview + navigation')
+        }.GetNewClosure() `
         -ApplyIfMissing {
             $modDir = Ensure-GenesisPowerShellModuleLoader
-            $mod = Join-Path $modDir '30-dotnet-env.ps1'
-            @'
+            $mod = Join-Path $modDir '20-fzf-aliases.ps1'
+            $psFzfContent | Set-Content -LiteralPath $mod -Encoding UTF8
+            return 'fzf + bat + fd Shell'
+        }.GetNewClosure()
+
+    # --- #13: .NET CLI Telemetry Opt-Out, NoLogo & Tools PATH ---
+    $dotnetEnvContent = @'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 $dotnetTools = Join-Path $HOME '.dotnet\tools'
@@ -316,13 +351,24 @@ if ((Test-Path -LiteralPath $dotnetTools -PathType Container) -and
     $env:PATH = "$env:PATH$([IO.Path]::PathSeparator)$dotnetTools"
 }
 Remove-Variable dotnetTools -ErrorAction SilentlyContinue
-'@ | Set-Content -LiteralPath $mod -Encoding UTF8
+'@
+    Register-GenesisConfigTarget -Key 'dotnet_env' -Group 'shell & runtime' `
+        -Label '.NET CLI Environment' -Description '默认关闭 .NET 遥测与启动横幅，自动挂载全局工具 PATH' `
+        -InteractiveOnly $true `
+        -GetState {
+            $mod = Join-Path (Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'pwsh.d') '30-dotnet-env.ps1'
+            return (Get-GenesisManagedPwshModState -FilePath $mod -ExpectedContent $dotnetEnvContent -ConfiguredNote 'Telemetry Opt-Out + NoLogo + PATH')
+        }.GetNewClosure() `
+        -ApplyIfMissing {
+            $modDir = Ensure-GenesisPowerShellModuleLoader
+            $mod = Join-Path $modDir '30-dotnet-env.ps1'
+            $dotnetEnvContent | Set-Content -LiteralPath $mod -Encoding UTF8
             if ($env:OS -eq 'Windows_NT') {
                 [Environment]::SetEnvironmentVariable('DOTNET_CLI_TELEMETRY_OPTOUT', '1', 'User')
                 [Environment]::SetEnvironmentVariable('DOTNET_NOLOGO', '1', 'User')
             }
             return '.NET CLI Environment'
-        }
+        }.GetNewClosure()
 
     # --- #14: ASP.NET Core HTTPS Dev Certificate ---
     Register-GenesisConfigTarget -Key 'dotnet_dev_certs' -Group 'shell & runtime' `
@@ -346,23 +392,23 @@ Remove-Variable dotnetTools -ErrorAction SilentlyContinue
         }
 
     # --- #15: pnpm Shortcuts ---
+    $pnpmShortcutsContent = @'
+function pn { pnpm @args }
+function pnx { pnpm dlx @args }
+'@
     Register-GenesisConfigTarget -Key 'pnpm_shortcuts' -Group 'shell & runtime' `
         -Label 'pnpm Shortcuts' -Description '配置 pn 与 pnx 现代前端包管理快捷函数' `
         -InteractiveOnly $true `
         -GetState {
             $mod = Join-Path (Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'pwsh.d') '40-pnpm.ps1'
-            if (Test-Path -LiteralPath $mod -PathType Leaf) { return 'configured:pn + pnx' }
-            return 'missing'
-        } `
+            return (Get-GenesisManagedPwshModState -FilePath $mod -ExpectedContent $pnpmShortcutsContent -ConfiguredNote 'pn + pnx')
+        }.GetNewClosure() `
         -ApplyIfMissing {
             $modDir = Ensure-GenesisPowerShellModuleLoader
             $mod = Join-Path $modDir '40-pnpm.ps1'
-            @'
-function pn { pnpm @args }
-function pnx { pnpm dlx @args }
-'@ | Set-Content -LiteralPath $mod -Encoding UTF8
+            $pnpmShortcutsContent | Set-Content -LiteralPath $mod -Encoding UTF8
             return 'pnpm Shortcuts'
-        }
+        }.GetNewClosure()
 
     # --- #16: VS Code / Cursor Core Full-Stack Extensions ---
     Register-GenesisConfigTarget -Key 'editor_exts' -Group 'editor & system' `

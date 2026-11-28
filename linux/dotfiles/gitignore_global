@@ -1,0 +1,14 @@
+# OS generated files
+.DS_Store
+Thumbs.db
+*~
+
+# IDEs and Editors
+.idea/
+.vscode/*.log
+*.swp
+*.swo
+
+# Local environment overrides & secrets
+.env.local
+.env.*.local

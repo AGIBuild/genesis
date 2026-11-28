@@ -345,8 +345,12 @@ fi
                 "GENESIS_BIN_DIR": str(inst_home / ".local/bin"),
             }
         )
-        # Use real system curl/python3 so file:// URLs work directly
-        inst_env["PATH"] = f"/usr/bin:/bin:{self.bin_dir}"
+        # Use real system curl/python3 for file:// URLs while keeping stubbed dpkg-query/apt-get isolated from host packages
+        inst_bin = self.root / "inst-bin"
+        inst_bin.mkdir()
+        for stub_name in ("dpkg-query", "apt-get"):
+            shutil.copy2(self.bin_dir / stub_name, inst_bin / stub_name)
+        inst_env["PATH"] = f"{inst_bin}:/usr/bin:/bin"
 
         inst = subprocess.run(
             ["sh", str(self.repo_root / "install.sh"), "plan", "--only", "git,tmux", "--packages-only"],

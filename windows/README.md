@@ -8,8 +8,9 @@ PowerShell-native workstation bootstrap and environment recovery toolkit for **W
 
 ## 1. Prerequisites
 
-1. Verify `winget --version` works in your terminal (if missing, update **App Installer** via the [Microsoft WinGet guide](https://learn.microsoft.com/windows/package-manager/winget/)). Run `winget list --source winget` once if prompted to accept source agreements.
-2. Open **Windows PowerShell 5.1** or **PowerShell 7+**.
+1. Open **Windows PowerShell 5.1** or **PowerShell 7+**.
+2. If **WinGet** (`App Installer`) is missing, GENESIS automatically registers or installs the latest WinGet package from Microsoft before installing software.
+3. Dependent prerequisites are also resolved automatically—for example, selecting a `.NET` global tool automatically installs `.NET SDK` first, and all catalog software (including `Cursor CLI` and `NetEase Music`) supports automatic installation without opening a browser.
 
 ---
 

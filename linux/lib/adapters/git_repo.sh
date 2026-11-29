@@ -47,6 +47,11 @@ git_repo_unavail_reason() {
   printf 'git not available\n'
 }
 
+git_repo_missing_prereq_ids() {
+  system_has_working_git && return 0
+  printf 'git\n'
+}
+
 git_repo_noop() {
   return 0
 }
@@ -71,6 +76,6 @@ git_repo_install_item() {
 git_repo_register_plugins() {
   registry_register_provider git 30 git_repo_provider_available git_repo_unavail_reason \
     git_repo_noop '' git_repo_install_item git_repo_noop \
-    git_repo_validate_url git_repo_cli_label
+    git_repo_validate_url git_repo_cli_label '' git_repo_missing_prereq_ids
   registry_register_detector omz omz_version git_repo_validate_omz_spec
 }

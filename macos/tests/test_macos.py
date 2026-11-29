@@ -602,6 +602,139 @@ service_run_cli check brew true '' "${{FILTERED_INDICES[@]}}"
         self.assertIn("cargo:ripgrep", self.log.read_text())
         self.assertIn("Installed: ripgrep-rs (14.1.0)", proc.stdout)
 
+    def test_auto_installs_missing_homebrew_and_dependent_prerequisites(self):
+        real_mac = Path(__file__).resolve().parents[1]
+        bin_path = Path(self.env["PATH"].split(":")[0])
+        saved_brew = (bin_path / "brew").read_text()
+        saved_git = (bin_path / "git").read_text()
+        (bin_path / "brew").unlink()
+
+        fake_prefix = Path(self.env["TMPDIR"]) / "homebrew-prefix"
+        # Replace curl stub so downloading Homebrew's install.sh emits a fake installer that installs `brew` into fake_prefix/bin.
+        (bin_path / "curl").write_text(
+            "#!/bin/bash\n"
+            "set -eu\n"
+            'out=""\n'
+            'while (($#)); do if [[ $1 == --output ]]; then out=$2; shift 2; else url=$1; shift; fi; done\n'
+            'echo "curl:$url" >> "$LOG"\n'
+            'if [[ $url == *"Homebrew/install"* ]]; then\n'
+            '  cat > "$out" <<\'INSTALL_EOF\'\n'
+            '#!/bin/bash\n'
+            'set -eu\n'
+            'echo "homebrew:installed" >> "$LOG"\n'
+            'mkdir -p "$HOMEBREW_PREFIX/bin"\n'
+            'cp "$SAVED_BREW_BIN" "$HOMEBREW_PREFIX/bin/brew"\n'
+            'chmod +x "$HOMEBREW_PREFIX/bin/brew"\n'
+            'INSTALL_EOF\n'
+            'else\n'
+            '  touch "$out"\n'
+            'fi\n'
+        )
+        (bin_path / "curl").chmod(0o700)
+
+        saved_brew_file = Path(self.env["TMPDIR"]) / "saved_brew"
+        saved_brew_file.write_text(saved_brew)
+        saved_brew_file.chmod(0o700)
+
+        fresh_env = dict(
+            self.env,
+            HOMEBREW_PREFIX=str(fake_prefix),
+            GENESIS_SKIP_DEFAULT_BREW_DIRS="1",
+            SAVED_BREW_BIN=str(saved_brew_file),
+        )
+
+        # 1. Read-only `plan` and `check` must NOT install Homebrew when it is missing.
+        plan_proc = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "plan", "--only", "dotnet-ef", "--packages-only"],
+            cwd=real_mac,
+            env=fresh_env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(plan_proc.returncode, 0, plan_proc.stdout + plan_proc.stderr)
+        self.assertEqual(self.log.read_text(), "")
+        self.assertFalse((fake_prefix / "bin/brew").exists())
+
+        # 2. Single-pass `apply --only dotnet-ef` on a fresh Mac (no Homebrew, no .NET SDK)
+        #    automatically installs Homebrew -> dotnet-sdk -> dotnet-ef!
+        apply_proc = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "apply", "--only", "dotnet-ef", "--packages-only"],
+            cwd=real_mac,
+            env=fresh_env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(apply_proc.returncode, 0, apply_proc.stdout + apply_proc.stderr)
+        calls = self.log.read_text().splitlines()
+        self.assertIn("homebrew:installed", calls)
+        self.assertIn('brew:cask "dotnet-sdk"', calls)
+        self.assertIn("dotnet-tool:dotnet-ef", calls)
+        self.assertLess(calls.index("homebrew:installed"), calls.index('brew:cask "dotnet-sdk"'))
+        self.assertLess(calls.index('brew:cask "dotnet-sdk"'), calls.index("dotnet-tool:dotnet-ef"))
+
+        # 3. `apply --only oh-my-zsh` without working git (no Xcode CLT, no git) auto-installs git first, then clones Oh My Zsh!
+        (bin_path / "git").unlink()
+        self.state_formula.write_text("")
+        (bin_path / "xcode-select").write_text("#!/bin/bash\nexit 2\n")
+        (bin_path / "xcode-select").chmod(0o700)
+        # Teach fake brew to install working git into fake_prefix/bin when `brew install --formula -- git` runs.
+        saved_git_file = Path(self.env["TMPDIR"]) / "saved_git"
+        saved_git_file.write_text(saved_git)
+        saved_git_file.chmod(0o700)
+        (fake_prefix / "bin/brew").write_text(
+            saved_brew.replace(
+                'echo "$pkg 1.0.0" >> "$FORMULA_STATE"',
+                'echo "$pkg 1.0.0" >> "$FORMULA_STATE"\n'
+                '    if [[ $pkg == git ]]; then cp "$SAVED_GIT_BIN" "$HOMEBREW_PREFIX/bin/git" && chmod +x "$HOMEBREW_PREFIX/bin/git"; fi',
+            )
+        )
+        (fake_prefix / "bin/brew").chmod(0o700)
+        self.log.write_text("")
+        omz_env = dict(fresh_env, SAVED_GIT_BIN=str(saved_git_file))
+        omz_proc = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "apply", "--only", "oh-my-zsh", "--packages-only"],
+            cwd=real_mac,
+            env=omz_env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(omz_proc.returncode, 0, omz_proc.stdout + omz_proc.stderr)
+        omz_calls = self.log.read_text().splitlines()
+        self.assertIn('brew:brew "git"', omz_calls)
+        self.assertTrue(any(c.startswith("git:clone") for c in omz_calls), omz_calls)
+        self.assertTrue((self.home / ".oh-my-zsh/oh-my-zsh.sh").is_file())
+
+        # 4. Interactive `setup` wizard on a fresh Mac without Homebrew prompts to install Homebrew first,
+        #    then unlocks all Phase 1 items as selectable!
+        shutil.rmtree(fake_prefix)
+        self.log.write_text("")
+        self.state_formula.write_text("git 2.52.0\n")
+        (bin_path / "git").write_text(saved_git)
+        (bin_path / "git").chmod(0o700)
+        raw = self.run_wizard_steps(
+            [
+                ("Install Homebrew now? [Y/n]:", b"\n"),
+                ("Selected: 0/5", b" \r"),
+                ("Install these 1 item(s) automatically? [Y/n]:", b"\n"),
+                ("Selected: 0/3", b"\r"),
+                ("Selected: 0/", b"\r"),
+            ],
+            extra_env={
+                "HOMEBREW_PREFIX": str(fake_prefix),
+                "GENESIS_SKIP_DEFAULT_BREW_DIRS": "1",
+                "SAVED_BREW_BIN": str(saved_brew_file),
+            },
+        )
+        plain = strip_ansi(raw)
+        self.assertIn("0. Required Prerequisites", plain)
+        self.assertIn("Homebrew is ready.", plain)
+        self.assertNotIn("unavailable: Homebrew not installed", plain)
+        self.assertIn("Installed automatically: 1", plain)
+        self.assertIn("homebrew:installed", self.log.read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

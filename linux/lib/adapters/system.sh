@@ -7,9 +7,12 @@ system_is_linux() {
 }
 
 system_init_env() {
-  if [[ -d "$HOME/.local/bin" && ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
-    export PATH="$HOME/.local/bin:$PATH"
-  fi
+  local dir
+  for dir in "$HOME/.local/bin" "$HOME/.dotnet" "$HOME/.dotnet/tools"; do
+    if [[ -d "$dir" && ":$PATH:" != *":$dir:"* ]]; then
+      export PATH="$dir:$PATH"
+    fi
+  done
 }
 
 system_arch_raw() {

@@ -8,8 +8,15 @@ BREW_INDEX_SYNCED=false
 # Probe candidate Homebrew prefixes without hardcoding CPU architecture names.
 brew_init_env() {
   local dir
+  local -a search_dirs=()
   if ! command -v brew >/dev/null 2>&1; then
-    for dir in "${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/bin}" /opt/homebrew/bin /usr/local/bin; do
+    if [[ -n ${HOMEBREW_PREFIX:-} ]]; then
+      search_dirs+=("$HOMEBREW_PREFIX/bin")
+    fi
+    if [[ ${GENESIS_SKIP_DEFAULT_BREW_DIRS:-0} != 1 ]]; then
+      search_dirs+=(/opt/homebrew/bin /usr/local/bin)
+    fi
+    for dir in ${search_dirs[@]+"${search_dirs[@]}"}; do
       if [[ -n $dir && -x "$dir/brew" ]]; then
         export PATH="$dir:$PATH"
         break
@@ -30,13 +37,36 @@ brew_unavail_reason() {
   printf 'Homebrew not installed\n'
 }
 
+# Installs Homebrew via its official installer (which also installs Xcode Command Line Tools if missing).
+brew_install_official() {
+  brew_is_available && return 0
+  local url=${GENESIS_HOMEBREW_INSTALL_URL:-https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh}
+  local tmp_script rc=0
+  tmp_script=$(mktemp "${TMPDIR:-/tmp}/genesis-brew-install.XXXXXXXX") || return 1
+  if ! curl --disable --fail --show-error --location --silent --proto '=https' \
+    --proto-redir '=https' --output "$tmp_script" "$url"; then
+    rm -f -- "$tmp_script"
+    return 1
+  fi
+  if [[ -t 0 ]]; then
+    /bin/bash "$tmp_script" || rc=$?
+  else
+    NONINTERACTIVE=1 /bin/bash "$tmp_script" || rc=$?
+  fi
+  rm -f -- "$tmp_script"
+  ((rc == 0)) || return "$rc"
+  brew_init_env
+  hash -r
+  brew_is_available
+}
+
 brew_validate_pkg_spec() {
   [[ $1 =~ ^[a-zA-Z0-9_+./-]+$ ]]
 }
 
 brew_cli_label_formula() {
   if ! brew_is_available; then
-    printf 'brew:%s — Homebrew not found\n' "$1"
+    printf 'brew:%s — will auto-install Homebrew\n' "$1"
   else
     printf 'Homebrew brew: %s\n' "$1"
   fi
@@ -44,7 +74,7 @@ brew_cli_label_formula() {
 
 brew_cli_label_cask() {
   if ! brew_is_available; then
-    printf 'cask:%s — Homebrew not found\n' "$1"
+    printf 'cask:%s — will auto-install Homebrew\n' "$1"
   else
     printf 'Homebrew cask: %s\n' "$1"
   fi
@@ -155,10 +185,10 @@ brew_single_cask() {
 brew_register_plugins() {
   registry_register_provider brew 10 brew_is_available brew_unavail_reason \
     brew_sync_latest_index '' brew_single_formula brew_refresh_inventory \
-    brew_validate_pkg_spec brew_cli_label_formula
+    brew_validate_pkg_spec brew_cli_label_formula brew_install_official ''
   registry_register_provider cask 11 brew_is_available brew_unavail_reason \
     brew_sync_latest_index '' brew_single_cask brew_refresh_inventory \
-    brew_validate_pkg_spec brew_cli_label_cask
+    brew_validate_pkg_spec brew_cli_label_cask brew_install_official ''
   registry_register_detector formula brew_formula_version brew_validate_pkg_spec
   registry_register_detector cask brew_cask_version brew_validate_pkg_spec
 }

@@ -363,6 +363,85 @@ fi
         self.assertIn("Missing:   tmux (APT package: tmux)", strip_ansi(inst.stdout))
         self.assertTrue((inst_home / ".local/bin/genesis").is_file())
 
+    def test_auto_installs_missing_prerequisites_and_dotnet_sdk_script(self):
+        # 1. `apply --only oh-my-zsh` without git automatically adds `apt:git` first, then clones Oh My Zsh.
+        #    Hide host /usr/bin/git by building an isolated PATH with standard coreutils/bash/awk/etc. but no `git` initially.
+        iso_bin = self.root / "iso-bin"
+        iso_bin.mkdir()
+        for f in self.bin_dir.iterdir():
+            if f.name == "git":
+                continue
+            shutil.copy2(f, iso_bin / f.name)
+        for tool in ("awk", "sed", "grep", "cat", "cp", "mv", "rm", "mkdir", "chmod", "touch", "date", "head", "find", "mktemp", "tar", "install", "env", "tr", "uname", "basename", "dirname", "pwd", "bash", "sh", "cmp", "sleep", "kill", "ps", "id"):
+            src = shutil.which(tool)
+            if src:
+                dst = iso_bin / tool
+                if not dst.exists():
+                    dst.symlink_to(src)
+
+        saved_git_file = self.root / "saved_git_bin"
+        saved_git_file.write_text(
+            "#!/usr/bin/env bash\nset -eu\n"
+            'if [[ $1 == -C ]]; then echo f00ba12; exit 0; fi\n'
+            'echo "git:$*" >> "$LOG"\n'
+            'target="${!#}"\n'
+            'mkdir -p "$target/.git"\n'
+            'touch "$target/oh-my-zsh.sh"\n'
+        )
+        saved_git_file.chmod(0o755)
+        # Teach apt-get stub to materialize `git` into iso_bin when `apt-get install ... git` runs.
+        apt_stub = (iso_bin / "apt-get").read_text()
+        (iso_bin / "apt-get").write_text(
+            apt_stub.replace(
+                "printf '%s\\tinstall ok installed\\t1.2.3-1\\n' \"$pkg\" >> \"$DPKG_STATE\"",
+                "printf '%s\\tinstall ok installed\\t1.2.3-1\\n' \"$pkg\" >> \"$DPKG_STATE\"\n"
+                '  if [[ $pkg == "git" ]]; then cp "$SAVED_GIT_BIN" "$ISO_BIN/git" && chmod +x "$ISO_BIN/git"; fi',
+            )
+        )
+        (iso_bin / "apt-get").chmod(0o755)
+
+        # Teach curl stub to emit a fake dotnet-install.sh that creates `$HOME/.dotnet/dotnet`.
+        (iso_bin / "curl").write_text(
+            "#!/usr/bin/env bash\nset -eu\n"
+            'out=""\nurl=""\n'
+            'while (($#)); do case $1 in -o|--output) out=$2; shift 2 ;; -H) shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac; done\n'
+            'if [[ $url == *dotnet-install.sh* ]]; then\n'
+            '  cat > "$out" <<\'DOTNET_EOF\'\n'
+            '#!/usr/bin/env bash\nset -eu\n'
+            'echo "script:dotnet-install $*" >> "$LOG"\n'
+            'mkdir -p "$HOME/.dotnet"\n'
+            'printf \'#!/usr/bin/env bash\\necho 10.0.100\\n\' > "$HOME/.dotnet/dotnet"\n'
+            'chmod +x "$HOME/.dotnet/dotnet"\n'
+            'DOTNET_EOF\n'
+            '  exit 0\n'
+            'fi\n'
+            'exit 1\n'
+        )
+        (iso_bin / "curl").chmod(0o755)
+
+        self.dpkg_state.write_text("")
+        self.log.write_text("")
+        res = self.run_cli(
+            "apply",
+            "--only",
+            "oh-my-zsh,dotnet-sdk",
+            "--packages-only",
+            "--yes",
+            extra_env={
+                "PATH": str(iso_bin),
+                "ISO_BIN": str(iso_bin),
+                "SAVED_GIT_BIN": str(saved_git_file),
+                "ZSH": str(self.home / ".oh-my-zsh"),
+            },
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + "\n" + res.stderr)
+        calls = self.log.read_text().splitlines()
+        self.assertTrue(any("apt-get:install" in c and c.endswith(" git") for c in calls), calls)
+        self.assertTrue(any(c.startswith("git:clone") for c in calls), calls)
+        self.assertTrue(any(c.startswith("script:dotnet-install") for c in calls), calls)
+        self.assertTrue((self.home / ".oh-my-zsh/oh-my-zsh.sh").is_file())
+        self.assertTrue((self.home / ".dotnet/dotnet").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

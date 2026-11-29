@@ -6,7 +6,14 @@ gh_release_has_downloader() {
 }
 
 gh_release_is_available() {
-  gh_release_has_downloader && command -v tar >/dev/null 2>&1
+  (gh_release_has_downloader && command -v tar >/dev/null 2>&1) || apt_is_available
+}
+
+gh_release_missing_prereq_ids() {
+  if ! gh_release_has_downloader; then
+    printf 'curl\n'
+    printf 'ca-certificates\n'
+  fi
 }
 
 gh_release_unavail_reason() {
@@ -169,8 +176,50 @@ gh_release_install_item() {
   system_init_env
 }
 
+script_provider_available() {
+  gh_release_has_downloader || apt_is_available
+}
+
+script_unavail_reason() {
+  printf 'curl/wget not found\n'
+}
+
+script_validate_url() {
+  [[ $1 =~ ^https://[^[:space:]]+$ ]]
+}
+
+script_cli_label() {
+  printf 'official install script: %s\n' "$1"
+}
+
+script_install_item() {
+  local url=$1 tmp_script rc=0
+  if ! gh_release_has_downloader; then
+    printf 'GENESIS: curl or wget is required to run %s\n' "$url" >&2
+    return 1
+  fi
+  tmp_script=$(mktemp "${TMPDIR:-/tmp}/genesis-script.XXXXXXXX") || return 1
+  if ! gh_release_http_get "$url" "$tmp_script"; then
+    rm -f -- "$tmp_script"
+    return 1
+  fi
+  chmod +x "$tmp_script"
+  if [[ $url == *dotnet-install.sh* ]]; then
+    /bin/bash "$tmp_script" --channel LTS --install-dir "$HOME/.dotnet" || rc=$?
+  else
+    /bin/bash "$tmp_script" || rc=$?
+  fi
+  rm -f -- "$tmp_script"
+  ((rc == 0)) || return "$rc"
+  system_init_env
+  hash -r
+}
+
 gh_release_register_plugins() {
   registry_register_provider gh-release 20 gh_release_is_available gh_release_unavail_reason \
     gh_release_noop '' gh_release_install_item gh_release_noop \
-    gh_release_validate_spec gh_release_cli_label
+    gh_release_validate_spec gh_release_cli_label '' gh_release_missing_prereq_ids
+  registry_register_provider script 25 script_provider_available script_unavail_reason \
+    gh_release_noop '' script_install_item gh_release_noop \
+    script_validate_url script_cli_label '' gh_release_missing_prereq_ids
 }

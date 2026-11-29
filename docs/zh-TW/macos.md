@@ -8,8 +8,9 @@
 
 ## 1. 前置準備
 
-1. 按需安裝命令列開發者工具：`xcode-select --install`
-2. 依 [Homebrew 官網](https://brew.sh/) 安裝 Homebrew *（若僅使用官方安裝檔下載引導，可略過此步）*。
+全新 Mac 無需提前手動安裝相依工具：
+1. 若本機尚未安裝 **Homebrew**（或 **Xcode 命令列工具**），GENESIS 會在安裝軟體前自動安裝 Homebrew（安裝過程中會自動補齊 Xcode CLT）。
+2. 工具之間的相依性也會自動補齊：例如單獨勾選 `.NET` 全域工具時會自動先安裝 `.NET SDK`，單獨勾選 `Oh My Zsh` 且缺少可用 `git` 時會自動先安裝 `Git`。
 
 ---
 

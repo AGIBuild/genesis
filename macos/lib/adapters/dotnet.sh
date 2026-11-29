@@ -104,6 +104,11 @@ dotnet_unavail_reason() {
   printf '.NET SDK not installed\n'
 }
 
+dotnet_missing_prereq_id() {
+  dotnet_sdk_version any >/dev/null 2>&1 && return 0
+  printf 'dotnet-sdk\n'
+}
+
 dotnet_noop() {
   return 0
 }
@@ -124,7 +129,7 @@ dotnet_register_plugins() {
   # Priority 20 ensures OS package managers (priority 10/11) install .NET SDK first in single-pass runs!
   registry_register_provider dotnet-tool 20 dotnet_provider_available dotnet_unavail_reason \
     dotnet_noop '' dotnet_install_global_tool dotnet_refresh_inventory \
-    dotnet_validate_tool_spec dotnet_cli_label_tool
+    dotnet_validate_tool_spec dotnet_cli_label_tool '' dotnet_missing_prereq_id
   registry_register_detector dotnet-sdk dotnet_sdk_version dotnet_validate_sdk_spec
   registry_register_detector dotnet-tool dotnet_global_tool_version dotnet_validate_tool_spec
 }

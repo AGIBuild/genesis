@@ -182,12 +182,19 @@ ui_run_wizard() {
   ui_build_auto_menu
   tui_run_checkbox_menu
   if ((${#SELECTED_INDICES[@]} > 0)); then
+    service_expand_prerequisites "${SELECTED_INDICES[@]}"
     printf 'Selected for automatic installation:\n'
     for idx in "${SELECTED_INDICES[@]}"; do
       printf '  %s● %s%s %s[%s]%s\n' "$C_MAGENTA_BOLD" "${CATALOG_NAMES[idx]}" "$C_RESET" "$C_DIM" "${CATALOG_PROFILES[idx]}" "$C_RESET"
     done
-    if tui_confirm "Install these ${#SELECTED_INDICES[@]} item(s) automatically?" true; then
-      service_install_auto_indices "${SELECTED_INDICES[@]}"
+    if ((${#AUTO_ADDED_PREREQ_INDICES[@]} > 0)); then
+      printf 'Auto-added required prerequisites:\n'
+      for idx in "${AUTO_ADDED_PREREQ_INDICES[@]}"; do
+        printf '  %s● %s%s %s[%s · required]%s\n' "$C_CYAN" "${CATALOG_NAMES[idx]}" "$C_RESET" "$C_DIM" "${CATALOG_PROFILES[idx]}" "$C_RESET"
+      done
+    fi
+    if tui_confirm "Install these ${#EXPANDED_INDICES[@]} item(s) automatically?" true; then
+      service_install_auto_indices "${EXPANDED_INDICES[@]}"
       service_refresh_all_inventories false
     fi
   fi

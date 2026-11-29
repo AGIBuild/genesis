@@ -50,7 +50,7 @@ build-essential  | build-essential    | dev      | apt:build-essential          
 docker           | Docker Engine      | runtime  | apt:docker.io                              | dpkg:docker.io             | - | https://docs.docker.com/engine/install/ | 容器运行时（树莓派推荐，410c 1GB 内存慎选）
 docker-compose   | Docker Compose     | runtime  | apt:docker-compose-v2                      | dpkg:docker-compose-v2     | - | https://docs.docker.com/compose/install/ | Docker 多容器编排插件
 nodejs           | Node.js            | runtime  | apt:nodejs                                 | cmd:node                   | - | https://nodejs.org/en/download | JavaScript 服务端运行时（也可用 mise 安装新版）
-dotnet-sdk       | .NET SDK           | runtime  | -                                          | cmd:dotnet                 | - | https://learn.microsoft.com/dotnet/core/install/linux | 跨平台 .NET ARM64 编译与运行时（树莓派推荐）
+dotnet-sdk       | .NET SDK           | runtime  | script:https://dot.net/v1/dotnet-install.sh | cmd:dotnet                 | - | https://learn.microsoft.com/dotnet/core/install/linux | 跨平台 .NET ARM64 编译与运行时（树莓派推荐）
 
 # --- Optional Shell Enhancements ---
 zsh              | Zsh                | shell    | apt:zsh                                    | dpkg:zsh                   | - | - | 可选现代交互式 Shell

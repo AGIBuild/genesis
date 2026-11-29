@@ -51,9 +51,19 @@ function Get-CommandToolVersion {
 
     $cmd = Get-Command $CommandName -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     $exe = if ($cmd) { $cmd.Source } else { $null }
-    if (-not $exe -and $env:LOCALAPPDATA) {
-        $alt = Join-Path (Join-Path $env:LOCALAPPDATA 'cursor-agent') "$CommandName.exe"
-        if (Test-Path -LiteralPath $alt -PathType Leaf) { $exe = $alt }
+    if (-not $exe) {
+        $candidates = [Collections.Generic.List[string]]::new()
+        if ($env:LOCALAPPDATA) {
+            $candidates.Add((Join-Path (Join-Path $env:LOCALAPPDATA 'cursor-agent') "$CommandName.exe"))
+            $candidates.Add((Join-Path (Join-Path $env:LOCALAPPDATA 'cursor-agent') "$CommandName.cmd"))
+        }
+        if ($HOME) {
+            $candidates.Add((Join-Path (Join-Path $HOME '.local\bin') "$CommandName.exe"))
+            $candidates.Add((Join-Path (Join-Path $HOME '.local\bin') "$CommandName.cmd"))
+        }
+        foreach ($alt in $candidates) {
+            if (Test-Path -LiteralPath $alt -PathType Leaf) { $exe = $alt; break }
+        }
     }
     if (-not $exe) { return $null }
 
@@ -382,6 +392,56 @@ function Install-WinGetPackage {
     return (Invoke-ExternalWithLiveTick -Executable $WinGetSource -Arguments @('install', '--id', $resolvedId, '--exact', '--source', 'winget', '--no-upgrade'))
 }
 
+function Install-WinGetOfficial {
+    if (Find-WinGetCommand) { return $true }
+    try {
+        if (Get-Command Add-AppxPackage -ErrorAction SilentlyContinue) {
+            try {
+                Add-AppxPackage -RegisterByFamilyName -MainPackage 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe' -ErrorAction Stop
+                Sync-ProcessEnvironmentPath
+                if (Find-WinGetCommand) { return $true }
+            } catch {
+                # Fall through to official evergreen download.
+            }
+
+            $url = if ($env:GENESIS_WINGET_INSTALL_URL) { $env:GENESIS_WINGET_INSTALL_URL } else { 'https://aka.ms/getwinget' }
+            $bundle = Join-Path ([IO.Path]::GetTempPath()) ("genesis-winget-" + [Guid]::NewGuid().ToString('N') + ".msixbundle")
+            try {
+                Invoke-WebRequest -Uri $url -OutFile $bundle -UseBasicParsing
+                Add-AppxPackage -Path $bundle -ErrorAction Stop
+            } finally {
+                Remove-Item -LiteralPath $bundle -Force -ErrorAction SilentlyContinue
+            }
+            Sync-ProcessEnvironmentPath
+            return [bool](Find-WinGetCommand)
+        }
+    } catch {
+        return $false
+    }
+    return $false
+}
+
+function Install-OfficialPowerShellScript {
+    param([Parameter(Mandatory)][string]$ScriptUrl)
+    try {
+        $content = (Invoke-WebRequest -Uri $ScriptUrl -UseBasicParsing).Content
+        if ([string]::IsNullOrWhiteSpace($content)) { return $false }
+        $sb = [scriptblock]::Create($content)
+        & $sb
+        Sync-ProcessEnvironmentPath
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Test-DotNetSdkInstalled {
+    $dn = Find-DotNetCommand
+    if (-not $dn) { return $false }
+    $inv = Get-DotNetInventory -DotNetSource $dn
+    return $inv.Sdks.ContainsKey('any')
+}
+
 function Start-OfficialWindowsInstaller {
     param(
         [Parameter(Mandatory)][string]$Id,
@@ -487,7 +547,8 @@ function Register-GenesisDefaultWindowsPlugins {
             if (-not $wg) { return $false }
             return (Install-WinGetPackage -WinGetSource $wg -PackageId $Item.WinGet)
         } `
-        -PostGroupRefresh { Sync-ProcessEnvironmentPath }
+        -PostGroupRefresh { Sync-ProcessEnvironmentPath } `
+        -Bootstrap { Install-WinGetOfficial }
 
     Register-GenesisProvider -Name 'dotnet-tool' -ItemProperty 'dotnetTool' -Priority 20 `
         -TestAvailable { [bool]((Find-DotNetCommand) -or (Find-WinGetCommand)) } `
@@ -505,7 +566,28 @@ function Register-GenesisDefaultWindowsPlugins {
             $dn = Find-DotNetCommand
             if (-not $dn) { return $false }
             return (Install-DotNetGlobalTool -DotNetSource $dn -ToolId $Item.DotNetTool)
+        } `
+        -GetMissingPrereqId {
+            if (-not (Test-DotNetSdkInstalled)) { return 'dotnet-sdk' }
+            return $null
         }
+
+    Register-GenesisProvider -Name 'ps-script' -ItemProperty 'scriptUrl' -Priority 30 `
+        -TestAvailable { $true } `
+        -UnavailableReason 'PowerShell unavailable' `
+        -ValidateSpec {
+            param($Spec, $Id, $Path)
+            if ($Spec -notmatch '^https://\S+$') {
+                throw "scriptUrl must be HTTPS for '$Id' in $Path"
+            }
+        } `
+        -FormatMenuTag { param($Spec) 'official-script' } `
+        -FormatCliDetail { param($Spec) "official install script: $Spec" } `
+        -InstallItem {
+            param($Item)
+            return (Install-OfficialPowerShellScript -ScriptUrl $Item.scriptUrl)
+        } `
+        -PostGroupRefresh { Sync-ProcessEnvironmentPath }
 
     # 2. Version Detector Chain of Responsibility (Order 10 -> 50)
     Register-GenesisDetector -Name 'dotnet-sdk' -Order 10 -DetectVersion {

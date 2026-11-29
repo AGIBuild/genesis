@@ -109,6 +109,13 @@ function Read-GenesisCatalog {
                 }
                 $autoProvider = 'dotnet-tool'
                 $autoSpec = $dotnetTool
+            } elseif ($entry.PSObject.Properties['scriptUrl'] -and [string]$entry.scriptUrl) {
+                $scriptUrl = [string]$entry.scriptUrl
+                if ($scriptUrl -notmatch '^https://\S+$') {
+                    throw "scriptUrl must be HTTPS for '$id' in $Path"
+                }
+                $autoProvider = 'ps-script'
+                $autoSpec = $scriptUrl
             }
         }
 

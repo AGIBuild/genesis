@@ -8,8 +8,9 @@
 
 ## 1. 前置准备
 
-1. 确认终端可执行 `winget --version`（若缺失，请参照 [Microsoft WinGet 指南](https://learn.microsoft.com/windows/package-manager/winget/) 更新 **应用安装程序 / App Installer**）。首次使用如需同意源协议，请先运行一次 `winget list --source winget`。
-2. 打开 **Windows PowerShell 5.1** 或 **PowerShell 7+**。
+1. 打开 **Windows PowerShell 5.1** 或 **PowerShell 7+**。
+2. 若本机尚未安装 **WinGet**（应用安装程序 / App Installer），GENESIS 会在安装软件前自动注册或从微软官方安装最新版 WinGet。
+3. 工具间的依赖也会自动补齐：例如单独勾选 `.NET` 全局工具时会自动先安装 `.NET SDK`，目录中所有软件（包括 `Cursor CLI` 与 `网易云音乐`）均支持自动下载安装最新版本，无需手动打开浏览器。
 
 ---
 

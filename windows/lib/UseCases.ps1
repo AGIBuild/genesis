@@ -45,13 +45,85 @@ function Get-GenesisInventorySnapshot {
     return $statusById
 }
 
+function Expand-GenesisPrerequisites {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Items,
+        [AllowEmptyCollection()][object[]]$Catalog = @()
+    )
+
+    $expanded = [Collections.Generic.List[object]]::new()
+    $added = [Collections.Generic.List[object]]::new()
+    $seenIds = @{}
+    foreach ($it in $Items) {
+        $expanded.Add($it)
+        $seenIds[$it.Id] = $true
+    }
+    if ($Catalog.Count -eq 0) {
+        return [pscustomobject]@{ Items = $expanded.ToArray(); Added = @() }
+    }
+
+    $catalogById = @{}
+    foreach ($c in $Catalog) { $catalogById[$c.Id] = $c }
+    $providersByName = @{}
+    foreach ($p in @(Get-GenesisProviders)) { $providersByName[$p.Name] = $p }
+
+    $changed = $true
+    while ($changed) {
+        $changed = $false
+        foreach ($it in @($expanded.ToArray())) {
+            if (-not $it.AutoProvider -or -not $providersByName.ContainsKey($it.AutoProvider)) { continue }
+            $prov = $providersByName[$it.AutoProvider]
+            if (-not $prov.GetMissingPrereqId) { continue }
+            $prereqIds = @(& $prov.GetMissingPrereqId | Where-Object { $_ })
+            foreach ($prereqId in $prereqIds) {
+                if (-not $catalogById.ContainsKey($prereqId) -or $seenIds.ContainsKey($prereqId)) { continue }
+                $reqItem = $catalogById[$prereqId]
+                $expanded.Add($reqItem)
+                $added.Add($reqItem)
+                $seenIds[$prereqId] = $true
+                $changed = $true
+            }
+        }
+    }
+
+    return [pscustomobject]@{ Items = $expanded.ToArray(); Added = $added.ToArray() }
+}
+
+function Ensure-GenesisProviderBootstraps {
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Items)
+
+    $providers = @(Get-GenesisProviders)
+    foreach ($prov in $providers) {
+        $group = @($Items | Where-Object { $_.AutoProvider -eq $prov.Name })
+        if ($group.Count -eq 0 -or -not $prov.Bootstrap) { continue }
+        if (& $prov.TestAvailable) { continue }
+        Publish-GenesisEvent -EventName 'BootstrapProviderStart' -Payload @{ Name = $prov.Name }
+        if (& $prov.Bootstrap) {
+            Publish-GenesisEvent -EventName 'BootstrapProviderDone' -Payload @{ Name = $prov.Name }
+        } else {
+            Publish-GenesisEvent -EventName 'BootstrapProviderFailed' -Payload @{ Name = $prov.Name }
+        }
+    }
+}
+
 function Invoke-GenesisAutoInstall {
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Items,
-        [Parameter(Mandatory)]$Summary
+        [Parameter(Mandatory)]$Summary,
+        [AllowEmptyCollection()][object[]]$Catalog = @()
     )
 
     if ($Items.Count -eq 0) { return }
+
+    if ($Catalog.Count -gt 0) {
+        $expanded = Expand-GenesisPrerequisites -Items $Items -Catalog $Catalog
+        foreach ($req in $expanded.Added) {
+            Publish-GenesisEvent -EventName 'PrereqAutoAdded' -Payload @{ Name = $req.Name; Detail = "$($req.AutoProvider):$($req.AutoSpec)" }
+        }
+        $Items = $expanded.Items
+    }
+
+    Ensure-GenesisProviderBootstraps -Items $Items
 
     $providers = @(Get-GenesisProviders)
     $ordered = [Collections.Generic.List[object]]::new()
@@ -236,30 +308,26 @@ function Invoke-GenesisCliRun {
         [ValidateSet('Winget', 'Official')][string]$AppSource = 'Winget',
         [bool]$ConfigureShell = $false,
         [string[]]$Personalize = @(),
-        [Parameter(Mandatory)][string]$ScriptRoot
+        [Parameter(Mandatory)][string]$ScriptRoot,
+        [AllowEmptyCollection()][object[]]$Catalog = @()
     )
 
     $summary = New-GenesisSummary
     $providersByName = @{}
     foreach ($p in @(Get-GenesisProviders)) { $providersByName[$p.Name] = $p }
+    $effectiveCatalog = if ($Catalog.Count -gt 0) { $Catalog } else { $Items }
 
     $winget = Find-WinGetCommand
     $dotnet = Find-DotNetCommand
-    if ($Action -ne 'Plan' -and -not $winget) {
-        $needsWinGet = @($Items | Where-Object { (Resolve-GenesisInstallChannel -Item $_ -AppSource $AppSource) -eq 'winget' }).Count -gt 0
-        if ($needsWinGet) {
-            throw 'WinGet is required for selected packages. See windows/README.md or use -AppSource Official.'
-        }
-    }
 
-    $statusById = if ($Action -eq 'Plan' -and -not $winget -and -not $dotnet) {
+    $statusById = if (($Action -eq 'Plan' -or $Action -eq 'Install') -and -not $winget -and -not $dotnet) {
         @{}
     } else {
         Get-GenesisInventorySnapshot -Items $Items -WinGetSource $winget -DotNetSource $dotnet
     }
 
     if ($Action -eq 'Plan' -and -not $winget) {
-        Publish-GenesisEvent -EventName 'Info' -Payload @{ Message = 'WinGet not found; live WinGet version checks skipped. See windows/README.md.' }
+        Publish-GenesisEvent -EventName 'Info' -Payload @{ Message = 'WinGet not found; WinGet will be installed automatically on Install (live version checks skipped).' }
     }
 
     $failed = $false
@@ -297,7 +365,7 @@ function Invoke-GenesisCliRun {
 
     if ($Action -eq 'Install') {
         if ($autoQueue.Count -gt 0) {
-            Invoke-GenesisAutoInstall -Items $autoQueue.ToArray() -Summary $summary
+            Invoke-GenesisAutoInstall -Items $autoQueue.ToArray() -Summary $summary -Catalog $effectiveCatalog
         }
         if ($officialQueue.Count -gt 0) {
             Invoke-GenesisOfficialInstall -Items $officialQueue.ToArray() -Summary $summary

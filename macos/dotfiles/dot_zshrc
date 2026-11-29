@@ -5,6 +5,12 @@ if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
   source "$ZSH/oh-my-zsh.sh"
 fi
 
+for _genesis_dir in /opt/homebrew/sbin /opt/homebrew/bin; do
+  if [[ -d "$_genesis_dir" && ":$PATH:" != *":$_genesis_dir:"* ]]; then
+    export PATH="$_genesis_dir:$PATH"
+  fi
+done
+
 for _genesis_dir in /usr/local/share/dotnet "$HOME/.dotnet/tools" "$HOME/.local/bin"; do
   if [[ -d "$_genesis_dir" && ":$PATH:" != *":$_genesis_dir:"* ]]; then
     export PATH="$PATH:$_genesis_dir"

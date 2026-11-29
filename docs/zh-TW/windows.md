@@ -8,8 +8,9 @@
 
 ## 1. 前置準備
 
-1. 確認終端機可執行 `winget --version`（若缺失，請參照 [Microsoft WinGet 指南](https://learn.microsoft.com/windows/package-manager/winget/) 更新 **應用程式安裝程式 / App Installer**）。首次使用如需同意來源條款，請先執行一次 `winget list --source winget`。
-2. 開啟 **Windows PowerShell 5.1** 或 **PowerShell 7+**。
+1. 開啟 **Windows PowerShell 5.1** 或 **PowerShell 7+**。
+2. 若本機尚未安裝 **WinGet**（應用程式安裝程式 / App Installer），GENESIS 會在安裝軟體前自動註冊或從微軟官方安裝最新版 WinGet。
+3. 工具之間的相依性也會自動補齊：例如單獨勾選 `.NET` 全域工具時會自動先安裝 `.NET SDK`，目錄中所有軟體（包含 `Cursor CLI` 與 `網易雲音樂`）均支援自動下載安裝最新版本，無需手動開啟瀏覽器。
 
 ---
 

@@ -8,8 +8,9 @@ Interactive and headless workstation bootstrapper for **macOS** (Apple Silicon &
 
 ## 1. Prerequisites
 
-1. Install Xcode Command Line Tools if prompted: `xcode-select --install`
-2. Install [Homebrew](https://brew.sh/) for automated package management *(optional if you only intend to use official DMG/download page fallbacks)*.
+No manual pre-installation is required on a fresh Mac:
+1. If **Homebrew** (or **Xcode Command Line Tools**) is missing, GENESIS automatically installs Homebrew (which also installs Xcode CLT if needed) before installing packages.
+2. Dependent prerequisites are also resolved automatically—for example, selecting a `.NET` global tool automatically installs `.NET SDK` first, and selecting `Oh My Zsh` automatically installs `Git` if no working `git` is available.
 
 ---
 

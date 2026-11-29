@@ -42,6 +42,8 @@ PROV_SINGLE_FNS=()
 PROV_REFRESH_FNS=()
 PROV_VALIDATE_FNS=()
 PROV_CLI_LABEL_FNS=()
+PROV_BOOTSTRAP_FNS=()
+PROV_PREREQ_FNS=()
 
 registry_register_provider() {
   PROV_SCHEMES+=("$1")
@@ -54,6 +56,8 @@ registry_register_provider() {
   PROV_REFRESH_FNS+=("$8")
   PROV_VALIDATE_FNS+=("$9")
   PROV_CLI_LABEL_FNS+=("${10}")
+  PROV_BOOTSTRAP_FNS+=("${11:-}")
+  PROV_PREREQ_FNS+=("${12:-}")
   PROV_COUNT=$((PROV_COUNT + 1))
 }
 

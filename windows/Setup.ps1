@@ -45,5 +45,5 @@ if ($Action -eq 'Setup') {
 
 $profileNames = @('base') + $PackageProfile
 $selectedItems = Select-GenesisCatalogItems -Catalog $catalog -Profiles $profileNames -OnlyIds $Only
-$succeeded = Invoke-GenesisCliRun -Action $Action -Items $selectedItems -AppSource $AppSource -ConfigureShell:$ConfigureShell -Personalize $Personalize -ScriptRoot $PSScriptRoot
+$succeeded = Invoke-GenesisCliRun -Action $Action -Items $selectedItems -AppSource $AppSource -ConfigureShell:$ConfigureShell -Personalize $Personalize -ScriptRoot $PSScriptRoot -Catalog $catalog
 if (-not $succeeded) { exit 1 }

@@ -29,12 +29,12 @@ ui_print_preflight() {
   if brew_is_available; then
     brew_state="${C_GREEN}ready${C_RESET}"
   else
-    brew_state="${C_YELLOW}not installed${C_RESET} ${C_DIM}(https://brew.sh)${C_RESET}"
+    brew_state="${C_YELLOW}not installed${C_RESET} ${C_DIM}(will auto-install)${C_RESET}"
   fi
   if system_has_clt; then
     clt_state="${C_GREEN}ready${C_RESET}"
   else
-    clt_state="${C_YELLOW}not detected${C_RESET} ${C_DIM}(xcode-select --install)${C_RESET}"
+    clt_state="${C_YELLOW}not detected${C_RESET} ${C_DIM}(installed with Homebrew)${C_RESET}"
   fi
   if git_id=$(dotfiles_git_identity_summary 2>/dev/null); then
     git_id="${C_CYAN}${git_id}${C_RESET}"
@@ -196,6 +196,31 @@ ui_print_summary() {
   fi
 }
 
+ui_ensure_prerequisites() {
+  if brew_is_available; then
+    return 0
+  fi
+
+  printf '\n'
+  theme_section '0. Required Prerequisites'
+  printf '  %sHomebrew is required for automatic installation of software and dependent tools.%s\n' "$C_YELLOW" "$C_RESET"
+  if ! system_has_clt; then
+    printf '  %sXcode Command Line Tools will also be installed automatically by Homebrew.%s\n' "$C_DIM" "$C_RESET"
+  fi
+  if tui_confirm 'Install Homebrew now?' true; then
+    presenter_emit bootstrap_provider_start brew
+    if brew_install_official; then
+      service_refresh_all_inventories false
+      presenter_emit bootstrap_provider_done brew
+    else
+      presenter_emit bootstrap_provider_failed brew
+      SUMMARY_FAILED+=('Homebrew')
+    fi
+  else
+    printf '  %sSkipped Homebrew installation (automatic packages will remain unavailable).%s\n' "$C_DIM" "$C_RESET"
+  fi
+}
+
 ui_run_wizard() {
   local root_dir=$1 idx git_name git_email
 
@@ -207,18 +232,26 @@ ui_run_wizard() {
   service_reset_summary
   service_refresh_all_inventories false
   ui_print_preflight
+  ui_ensure_prerequisites
 
   printf '\n'
   theme_section '1. Automatic installation (versions from this Mac)'
   ui_build_auto_menu
   tui_run_checkbox_menu
   if ((${#SELECTED_INDICES[@]} > 0)); then
+    service_expand_prerequisites "${SELECTED_INDICES[@]}"
     printf 'Selected for automatic installation:\n'
     for idx in "${SELECTED_INDICES[@]}"; do
       printf '  %s● %s%s %s[%s]%s\n' "$C_MAGENTA_BOLD" "${CATALOG_NAMES[idx]}" "$C_RESET" "$C_DIM" "${CATALOG_PROFILES[idx]}" "$C_RESET"
     done
-    if tui_confirm "Install these ${#SELECTED_INDICES[@]} item(s) automatically?" true; then
-      service_install_auto_indices "${SELECTED_INDICES[@]}"
+    if ((${#AUTO_ADDED_PREREQ_INDICES[@]} > 0)); then
+      printf 'Auto-added required prerequisites:\n'
+      for idx in "${AUTO_ADDED_PREREQ_INDICES[@]}"; do
+        printf '  %s● %s%s %s[%s · required]%s\n' "$C_CYAN" "${CATALOG_NAMES[idx]}" "$C_RESET" "$C_DIM" "${CATALOG_PROFILES[idx]}" "$C_RESET"
+      done
+    fi
+    if tui_confirm "Install these ${#EXPANDED_INDICES[@]} item(s) automatically?" true; then
+      service_install_auto_indices "${EXPANDED_INDICES[@]}"
       service_refresh_all_inventories false
     fi
   fi

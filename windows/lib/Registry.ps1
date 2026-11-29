@@ -40,24 +40,28 @@ function Register-GenesisProvider {
         [Parameter(Mandatory)][scriptblock]$FormatCliDetail,
         [scriptblock]$SyncIndex = $null,
         [Parameter(Mandatory)][scriptblock]$InstallItem,
-        [scriptblock]$PostGroupRefresh = $null
+        [scriptblock]$PostGroupRefresh = $null,
+        [scriptblock]$Bootstrap = $null,
+        [scriptblock]$GetMissingPrereqId = $null
     )
 
     $existing = $script:GenesisProviders | Where-Object { $_.Name -eq $Name }
     foreach ($e in @($existing)) { [void]$script:GenesisProviders.Remove($e) }
 
     $script:GenesisProviders.Add([pscustomobject]@{
-        Name              = $Name
-        ItemProperty      = $ItemProperty
-        Priority          = $Priority
-        TestAvailable     = $TestAvailable
-        UnavailableReason = $UnavailableReason
-        ValidateSpec      = $ValidateSpec
-        FormatMenuTag     = $FormatMenuTag
-        FormatCliDetail   = $FormatCliDetail
-        SyncIndex         = $SyncIndex
-        InstallItem       = $InstallItem
-        PostGroupRefresh  = $PostGroupRefresh
+        Name               = $Name
+        ItemProperty       = $ItemProperty
+        Priority           = $Priority
+        TestAvailable      = $TestAvailable
+        UnavailableReason  = $UnavailableReason
+        ValidateSpec       = $ValidateSpec
+        FormatMenuTag      = $FormatMenuTag
+        FormatCliDetail    = $FormatCliDetail
+        SyncIndex          = $SyncIndex
+        InstallItem        = $InstallItem
+        PostGroupRefresh   = $PostGroupRefresh
+        Bootstrap          = $Bootstrap
+        GetMissingPrereqId = $GetMissingPrereqId
     })
 }
 

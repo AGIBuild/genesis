@@ -66,14 +66,98 @@ inventory_item_version() {
   printf '%s\n' "$version"
 }
 
+EXPANDED_INDICES=()
+AUTO_ADDED_PREREQ_INDICES=()
+
+service_index_in_list() {
+  local target=$1 item
+  shift
+  for item in "$@"; do
+    if ((item == target)); then return 0; fi
+  done
+  return 1
+}
+
+# Automatically includes missing catalog prerequisites required by selected items (e.g., dotnet-sdk for dotnet-tool, git for git repos).
+service_expand_prerequisites() {
+  EXPANDED_INDICES=("$@")
+  AUTO_ADDED_PREREQ_INDICES=()
+  local changed=true idx scheme p_idx prereq_fn prereq_id req_idx
+
+  while $changed; do
+    changed=false
+    for idx in ${EXPANDED_INDICES[@]+"${EXPANDED_INDICES[@]}"}; do
+      scheme=${CATALOG_AUTOS[idx]%%:*}
+      p_idx=$(registry_find_provider "$scheme") || continue
+      prereq_fn=${PROV_PREREQ_FNS[p_idx]}
+      [[ -n $prereq_fn ]] || continue
+      prereq_id=$("$prereq_fn" 2>/dev/null) || prereq_id=''
+      [[ -n $prereq_id ]] || continue
+      req_idx=$(catalog_find_id "$prereq_id" 2>/dev/null) || continue
+      if inventory_item_version "$req_idx" >/dev/null 2>&1; then
+        continue
+      fi
+      if ! service_index_in_list "$req_idx" ${EXPANDED_INDICES[@]+"${EXPANDED_INDICES[@]}"}; then
+        EXPANDED_INDICES+=("$req_idx")
+        AUTO_ADDED_PREREQ_INDICES+=("$req_idx")
+        changed=true
+      fi
+    done
+  done
+}
+
+# Automatically bootstraps missing provider runtimes (e.g., Homebrew + Xcode CLT) before starting the live install board.
+service_ensure_provider_bootstraps() {
+  local -a indices=("$@")
+  local p idx scheme avail_fn bootstrap_fn seen_fn=' ' needed
+
+  for ((p = 0; p < PROV_COUNT; p++)); do
+    scheme=${PROV_SCHEMES[p]}
+    needed=false
+    for idx in ${indices[@]+"${indices[@]}"}; do
+      if [[ ${CATALOG_AUTOS[idx]%%:*} == "$scheme" ]]; then
+        needed=true
+        break
+      fi
+    done
+    $needed || continue
+
+    avail_fn=${PROV_AVAIL_FNS[p]}
+    bootstrap_fn=${PROV_BOOTSTRAP_FNS[p]}
+    [[ -n $bootstrap_fn ]] || continue
+    if "$avail_fn"; then continue; fi
+    if [[ $seen_fn == *" $bootstrap_fn "* ]]; then continue; fi
+    seen_fn="$seen_fn$bootstrap_fn "
+
+    presenter_emit bootstrap_provider_start "$scheme"
+    if "$bootstrap_fn"; then
+      service_refresh_all_inventories false
+      presenter_emit bootstrap_provider_done "$scheme"
+    else
+      presenter_emit bootstrap_provider_failed "$scheme"
+    fi
+  done
+}
+
 # Executes registered Provider Strategies ordered by priority, emitting live per-item status transitions.
 service_install_auto_indices() {
   local -a indices=("$@") sorted_p=() ordered_indices=() group_indices=() group_args=()
-  local p i best_p idx auto scheme arg avail_fn unavail_fn sync_fn single_fn refresh_fn
-  local total_items=${#indices[@]} current_step=0 t0 elapsed ver
+  local p i step best_p idx auto scheme arg avail_fn unavail_fn sync_fn single_fn refresh_fn
+  local total_items=0 current_step=0 t0 elapsed ver
   local -a visited=()
 
-  ((total_items > 0)) || return 0
+  ((${#indices[@]} > 0)) || return 0
+
+  service_expand_prerequisites "${indices[@]}"
+  if ((${#AUTO_ADDED_PREREQ_INDICES[@]} > 0)); then
+    for idx in "${AUTO_ADDED_PREREQ_INDICES[@]}"; do
+      presenter_emit prereq_auto_added "${CATALOG_NAMES[idx]}" "${CATALOG_AUTOS[idx]}"
+    done
+  fi
+  indices=("${EXPANDED_INDICES[@]}")
+  total_items=${#indices[@]}
+
+  service_ensure_provider_bootstraps "${indices[@]}"
 
   for ((p = 0; p < PROV_COUNT; p++)); do visited[p]=0; done
   for ((step = 0; step < PROV_COUNT; step++)); do

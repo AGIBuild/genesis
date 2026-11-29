@@ -22,6 +22,31 @@ ui_presenter_handle() {
       if [[ -n $desc ]]; then suffix=" ${C_DIM}— $desc${C_RESET}"; fi
       printf '%sMissing:%s   %s %s(%s)%s%s\n' "$C_YELLOW" "$C_RESET" "$name" "$C_DIM" "$detail" "$C_RESET" "$suffix"
       ;;
+    prereq_auto_added)
+      local name=$1 spec=$2
+      printf '%sAuto-added prerequisite:%s %s %s(%s)%s\n' "$C_CYAN" "$C_RESET" "$name" "$C_DIM" "$spec" "$C_RESET"
+      ;;
+    bootstrap_provider_start)
+      local label=$1
+      case $label in
+        brew|cask) label='Homebrew (and Xcode CLT if needed)' ;;
+      esac
+      printf '\n%s==> Installing required prerequisite: %s...%s\n' "$C_BLUE_BOLD" "$label" "$C_RESET"
+      ;;
+    bootstrap_provider_done)
+      local label=$1
+      case $label in
+        brew|cask) label='Homebrew' ;;
+      esac
+      printf '%s  ✓ %s is ready.%s\n' "$C_GREEN" "$label" "$C_RESET"
+      ;;
+    bootstrap_provider_failed)
+      local label=$1
+      case $label in
+        brew|cask) label='Homebrew' ;;
+      esac
+      printf '%s  ! Failed to install required prerequisite: %s.%s\n' "$C_RED" "$label" "$C_RESET" >&2
+      ;;
     batch_plan_init)
       if command -v live_board_init >/dev/null 2>&1; then
         live_board_init "$@"

@@ -95,7 +95,8 @@ if (($profiles -join ',') -ne 'base,dotnet,ai,dev,personal') { throw "Unexpected
 $selected = Select-GenesisCatalogItems -Catalog $cat -OnlyIds @('git,dotnet-sdk,visualstudio,dotnet-ef,copilot-cli,cursor,cursor-cli,deepseek-harness,bionic,beyond-compare,ffmpeg,yt-dlp,1password,chrome')
 if (($selected.Id -join ',') -ne 'git,dotnet-sdk,visualstudio,dotnet-ef,copilot-cli,cursor,cursor-cli,deepseek-harness,bionic,beyond-compare,ffmpeg,yt-dlp,1password,chrome') { throw 'OnlyIds selection failed' }
 if ((Resolve-GenesisInstallChannel -Item $selected[3] -AppSource 'Winget') -ne 'dotnet-tool') { throw 'Expected dotnet-tool channel' }
-if ((Resolve-GenesisInstallChannel -Item $selected[6] -AppSource 'Winget') -ne 'website') { throw 'Expected website channel for cursor-cli on Windows' }
+if ((Resolve-GenesisInstallChannel -Item $selected[6] -AppSource 'Winget') -ne 'ps-script') { throw 'Expected ps-script channel for cursor-cli on Windows' }
+if ((Resolve-GenesisInstallChannel -Item $selected[6] -AppSource 'Official') -ne 'website') { throw 'Expected website fallback for cursor-cli with Official app source' }
 $chrome = $selected[13]
 if ((Resolve-GenesisInstallChannel -Item $chrome -AppSource 'Winget') -ne 'winget') { throw 'Expected winget channel' }
 if ((Resolve-GenesisInstallChannel -Item $chrome -AppSource 'Official') -ne 'website') { throw 'Expected website channel' }
@@ -289,12 +290,12 @@ try {
         $answers.Enqueue($a)
     }
 
-    # UP from index 0 wraps to the last selectable item: Chrome in Phase 1, NetEase Music in Phase 2!
+    # UP from index 0 wraps to the last selectable item: NetEase Music (winget) in Phase 1, Google Chrome in Phase 2!
     $cat = Read-GenesisCatalog -Path ./windows/catalog/software.json
     $ok = Invoke-GenesisSetupWizard -Catalog $cat -ScriptRoot (Resolve-Path ./windows).Path
     if (-not $ok) { throw 'Wizard reported unexpected failure' }
-    if ($calls -notcontains 'install:Google.Chrome') { throw "Missing Chrome install: $calls" }
-    if ($calls -notcontains 'open:https://music.163.com/#/download') { throw "Missing NetEase Music website open: $calls" }
+    if ($calls -notcontains 'install:NetEase.CloudMusic') { throw "Missing NetEase Music winget install: $calls" }
+    if ($calls -notcontains 'open:https://www.google.com/chrome/') { throw "Missing Chrome website open: $calls" }
     if (-not (Test-Path -LiteralPath $PROFILE.CurrentUserAllHosts)) { throw 'Profile was not created' }
 
     # 3. Existing custom profile is preserved on rerun, and Windows Personalization modules work non-destructively:
@@ -411,6 +412,119 @@ Write-Output 'Windows zero-Git installer tests passed'
             )
             self.assertIn("Verified SHA256 checksum for genesis-windows.zip", out)
             self.assertIn("Windows zero-Git installer tests passed", out)
+
+    def test_auto_installs_missing_winget_dotnet_prereq_and_script_provider(self):
+        out = self.run_ps(r'''
+$ErrorActionPreference = 'Stop'
+. ./windows/lib/Registry.ps1
+. ./windows/lib/Domain.ps1
+. ./windows/lib/UseCases.ps1
+. ./windows/lib/Adapters.ps1
+. ./windows/lib/ConsoleUI.ps1
+
+Reset-GenesisRegistries
+Register-GenesisConsolePresenter
+Register-GenesisDefaultWindowsPlugins -ScriptRoot (Resolve-Path ./windows).Path
+
+$catalog = Read-GenesisCatalog -Path ./windows/catalog/software.json
+# 1. Verify 100% of Windows catalog items now support automatic installation (including NetEase Music & Cursor CLI)!
+$manualOnly = @($catalog | Where-Object { -not $_.HasAuto })
+if ($manualOnly.Count -gt 0) {
+    throw "Expected all Windows catalog items to have automatic installation, found manual-only: $(($manualOnly | ForEach-Object { $_.Id }) -join ', ')"
+}
+
+$script:events = [Collections.Generic.List[string]]::new()
+$script:wingetReady = $false
+$script:sdkReady = $false
+$script:dotnetTools = @{}
+
+function Find-WinGetCommand {
+    if (-not $script:wingetReady) { return $null }
+    return {
+        param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Args)
+        $cmd = $Args[0]
+        if ($cmd -eq 'source') { $script:events.Add('winget:source'); $global:LASTEXITCODE = 0; return }
+        if ($cmd -eq 'export') {
+            $outPath = $Args[[Array]::IndexOf($Args, '--output') + 1]
+            Set-Content -LiteralPath $outPath -Value '{"Sources":[{"Packages":[]}]}' -Encoding UTF8
+            $global:LASTEXITCODE = 0
+            return
+        }
+        if ($cmd -eq 'search') {
+            Write-Output 'Microsoft .NET SDK 11  Microsoft.DotNet.SDK.11  11.0.100  winget'
+            $global:LASTEXITCODE = 0
+            return
+        }
+        if ($cmd -eq 'install') {
+            $id = $Args[[Array]::IndexOf($Args, '--id') + 1]
+            $script:events.Add("winget:install:$id")
+            if ($id -like 'Microsoft.DotNet.SDK.*') { $script:sdkReady = $true }
+            $global:LASTEXITCODE = 0
+            return
+        }
+    }
+}
+
+function Find-DotNetCommand {
+    if (-not $script:sdkReady) { return $null }
+    return {
+        param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Args)
+        if ($Args[0] -eq '--list-sdks') {
+            Write-Output '11.0.100 [C:\Program Files\dotnet\sdk]'
+            $global:LASTEXITCODE = 0
+            return
+        }
+        if ($Args[0] -eq 'tool' -and $Args[1] -eq 'list') {
+            foreach ($k in $script:dotnetTools.Keys) { Write-Output "$k  10.0.1  $k" }
+            $global:LASTEXITCODE = 0
+            return
+        }
+        if ($Args[0] -eq 'tool' -and $Args[1] -eq 'install') {
+            $pkg = $Args[3]
+            $script:events.Add("dotnet:tool:$pkg")
+            $script:dotnetTools[$pkg] = '10.0.1'
+            $global:LASTEXITCODE = 0
+            return
+        }
+    }
+}
+
+function Install-WinGetOfficial {
+    $script:events.Add('winget:bootstrap')
+    $script:wingetReady = $true
+    return $true
+}
+
+function Install-OfficialPowerShellScript {
+    param([Parameter(Mandatory)][string]$ScriptUrl)
+    $script:events.Add("script:$ScriptUrl")
+    return $true
+}
+
+# 2. Plan must stay read-only when WinGet is missing.
+$selected = Select-GenesisCatalogItems -Catalog $catalog -OnlyIds @('dotnet-ef', 'cursor-cli')
+$planOk = Invoke-GenesisCliRun -Action Plan -Items $selected -Catalog $catalog -ScriptRoot (Resolve-Path ./windows).Path
+if (-not $planOk) { throw 'Plan failed' }
+if ($script:events.Count -ne 0) { throw "Plan should be read-only, got: $($script:events -join ', ')" }
+
+# 3. Install with --only dotnet-ef,cursor-cli on a fresh Windows box (no WinGet, no .NET SDK):
+#    auto-adds dotnet-sdk -> bootstraps WinGet -> installs dotnet-sdk -> installs dotnet-ef -> runs cursor-cli script!
+$installOk = Invoke-GenesisCliRun -Action Install -Items $selected -Catalog $catalog -ScriptRoot (Resolve-Path ./windows).Path
+if (-not $installOk) { throw 'Install failed' }
+$ev = $script:events.ToArray()
+if ($ev -notcontains 'winget:bootstrap') { throw "Missing winget bootstrap: $($ev -join ', ')" }
+if ($ev -notcontains 'winget:install:Microsoft.DotNet.SDK.11') { throw "Missing auto-added dotnet-sdk: $($ev -join ', ')" }
+if ($ev -notcontains 'dotnet:tool:dotnet-ef') { throw "Missing dotnet-ef: $($ev -join ', ')" }
+if ($ev -notcontains 'script:https://cursor.com/install?win32=true') { throw "Missing cursor-cli script install: $($ev -join ', ')" }
+if ([Array]::IndexOf($ev, 'winget:bootstrap') -ge [Array]::IndexOf($ev, 'winget:install:Microsoft.DotNet.SDK.11')) {
+    throw "Expected winget bootstrap before dotnet-sdk install: $($ev -join ', ')"
+}
+if ([Array]::IndexOf($ev, 'winget:install:Microsoft.DotNet.SDK.11') -ge [Array]::IndexOf($ev, 'dotnet:tool:dotnet-ef')) {
+    throw "Expected dotnet-sdk before dotnet-ef: $($ev -join ', ')"
+}
+Write-Output 'Windows auto-prereq & script-provider tests passed'
+''')
+        self.assertIn("Windows auto-prereq & script-provider tests passed", out)
 
 
 if __name__ == "__main__":

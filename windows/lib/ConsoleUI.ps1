@@ -161,6 +161,21 @@ function Register-GenesisConsolePresenter {
                     Write-Warning $Payload.Message
                 }
             }
+            'PrereqAutoAdded' {
+                Write-Host "$($t.Cyan)Auto-added prerequisite:$($t.Reset) $($Payload.Name) $($t.Dim)($($Payload.Detail))$($t.Reset)"
+            }
+            'BootstrapProviderStart' {
+                $label = if ($Payload.Name -eq 'winget') { 'WinGet (App Installer)' } else { $Payload.Name }
+                Write-Host "`n$($t.BlueBold)==> Installing required prerequisite: $label...$($t.Reset)"
+            }
+            'BootstrapProviderDone' {
+                $label = if ($Payload.Name -eq 'winget') { 'WinGet' } else { $Payload.Name }
+                Write-Host "  $($t.Green)✓ $label is ready.$($t.Reset)"
+            }
+            'BootstrapProviderFailed' {
+                $label = if ($Payload.Name -eq 'winget') { 'WinGet' } else { $Payload.Name }
+                Write-Warning "Failed to install required prerequisite: $label."
+            }
             'BatchPlanInit' {
                 $planItems = @($Payload.Items)
                 $canTui = ($planItems.Count -gt 0) -and (-not [Console]::IsOutputRedirected)
@@ -571,10 +586,27 @@ function Invoke-GenesisSetupWizard {
     Write-Host "$($theme.Bold)GENESIS Windows Interactive Setup$($theme.Reset)"
     Write-Host "$($theme.BlueBold)============================================================$($theme.Reset)"
     Write-Host "  PowerShell: $($theme.Cyan)$($PSVersionTable.PSVersion)$($theme.Reset)"
-    $wingetState = if ($winget) { "$($theme.Green)ready$($theme.Reset)" } else { "$($theme.Yellow)not found$($theme.Reset) $($theme.Dim)(see windows/README.md)$($theme.Reset)" }
+    $wingetState = if ($winget) { "$($theme.Green)ready$($theme.Reset)" } else { "$($theme.Yellow)not installed$($theme.Reset) $($theme.Dim)(will auto-install)$($theme.Reset)" }
     $gitState = if ($gitSummary) { "$($theme.Cyan)$gitSummary$($theme.Reset)" } else { "$($theme.Yellow)not configured$($theme.Reset)" }
     Write-Host "  WinGet:     $wingetState"
     Write-Host "  Git user:   $gitState"
+
+    if (-not $winget) {
+        Write-Host "`n$($theme.BlueBold)==> 0. Required Prerequisites$($theme.Reset)"
+        Write-Host "  $($theme.Yellow)WinGet is required for automatic installation of software and dependent tools.$($theme.Reset)"
+        if (Confirm-GenesisPrompt -Prompt 'Install WinGet now?' -DefaultYes $true) {
+            Publish-GenesisEvent -EventName 'BootstrapProviderStart' -Payload @{ Name = 'winget' }
+            if (Install-WinGetOfficial) {
+                $winget = Find-WinGetCommand
+                Publish-GenesisEvent -EventName 'BootstrapProviderDone' -Payload @{ Name = 'winget' }
+            } else {
+                Publish-GenesisEvent -EventName 'BootstrapProviderFailed' -Payload @{ Name = 'winget' }
+                $summary.Failed.Add('WinGet')
+            }
+        } else {
+            Write-Host "  $($theme.Dim)Skipped WinGet installation (WinGet packages will remain unavailable).$($theme.Reset)"
+        }
+    }
 
     $statusById = Get-GenesisInventorySnapshot -Items $Catalog -WinGetSource $winget -DotNetSource $dotnet
 
@@ -602,12 +634,19 @@ function Invoke-GenesisSetupWizard {
     $autoResult = Invoke-GenesisCheckboxMenu -Rows $autoRows.ToArray() -Theme $theme
     if ($autoResult.Action -eq 'quit') { return $true }
     if ($autoResult.Items.Count -gt 0) {
+        $expanded = Expand-GenesisPrerequisites -Items $autoResult.Items -Catalog $Catalog
         Write-Host 'Selected for automatic installation:'
         foreach ($item in $autoResult.Items) {
             Write-Host "  $($theme.MagentaBold)● $($item.Name)$($theme.Reset) $($theme.Dim)[$($item.Profile)]$($theme.Reset)"
         }
-        if (Confirm-GenesisPrompt -Prompt "Install these $($autoResult.Items.Count) item(s) automatically?" -DefaultYes $true) {
-            Invoke-GenesisAutoInstall -Items $autoResult.Items -Summary $summary
+        if ($expanded.Added.Count -gt 0) {
+            Write-Host 'Auto-added required prerequisites:'
+            foreach ($req in $expanded.Added) {
+                Write-Host "  $($theme.Cyan)● $($req.Name)$($theme.Reset) $($theme.Dim)[$($req.Profile) · required]$($theme.Reset)"
+            }
+        }
+        if (Confirm-GenesisPrompt -Prompt "Install these $($expanded.Items.Count) item(s) automatically?" -DefaultYes $true) {
+            Invoke-GenesisAutoInstall -Items $expanded.Items -Summary $summary -Catalog $Catalog
             $winget = Find-WinGetCommand
             $dotnet = Find-DotNetCommand
             $statusById = Get-GenesisInventorySnapshot -Items $Catalog -WinGetSource $winget -DotNetSource $dotnet

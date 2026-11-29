@@ -1,18 +1,27 @@
-name: Release GENESIS
+name: CI & Auto Release GENESIS
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. v1.0.0)'
-        required: true
-        default: 'v0.1.0'
+        description: 'Release version (e.g. v1.0.0, or auto to bump patch)'
+        required: false
+        default: 'auto'
 
 permissions:
   contents: write
+
+concurrency:
+  group: genesis-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test-linux:
@@ -31,28 +40,70 @@ jobs:
       - name: Run macOS unit tests
         run: python3 -m unittest discover -s macos/tests -v
 
-  package-and-release:
-    needs: [test-linux, test-macos]
+  test-windows:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Run Windows unit tests
+        run: python3 -m unittest discover -s windows/tests -v
+
+  package-and-release:
+    needs: [test-linux, test-macos, test-windows]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
       - name: Resolve release version
         id: meta
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "tag=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.version }}" ] && [ "${{ github.event.inputs.version }}" != "auto" ]; then
+            tag="${{ github.event.inputs.version }}"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF_NAME}"
           else
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            existing_tag=$(git tag --points-at HEAD 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+            if [ -n "$existing_tag" ]; then
+              tag="$existing_tag"
+            else
+              latest_tag=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+              if [ -z "$latest_tag" ]; then
+                tag="v0.1.0"
+              else
+                IFS='.' read -r major minor patch <<< "${latest_tag#v}"
+                patch=$((patch + 1))
+                tag="v${major}.${minor}.${patch}"
+                while git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; do
+                  patch=$((patch + 1))
+                  tag="v${major}.${minor}.${patch}"
+                done
+              fi
+            fi
           fi
+          echo "Resolved release version: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Package release artifacts
         env:
           GENESIS_RELEASE_VERSION: ${{ steps.meta.outputs.tag }}
         run: bash scripts/package-release.sh dist
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.meta.outputs.tag }}" dist/* \
-            --title "GENESIS ${{ steps.meta.outputs.tag }}" \
-            --generate-notes
+          tag="${{ steps.meta.outputs.tag }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; skipping."
+            exit 0
+          fi
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            gh release create "$tag" dist/* \
+              --title "GENESIS $tag" \
+              --generate-notes
+          else
+            gh release create "$tag" dist/* \
+              --target "$GITHUB_SHA" \
+              --title "GENESIS $tag" \
+              --generate-notes
+          fi

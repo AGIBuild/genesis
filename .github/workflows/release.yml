@@ -27,23 +27,25 @@ jobs:
   test-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Check POSIX syntax of install.sh
         run: sh -n install.sh
       - name: Run Linux unit tests
         run: python3 -m unittest discover -s linux/tests -v
 
   test-macos:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Run macOS unit tests
+        env:
+          GENESIS_OS_OVERRIDE: Darwin
         run: python3 -m unittest discover -s macos/tests -v
 
   test-windows:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Run Windows unit tests
         run: python3 -m unittest discover -s windows/tests -v
 
@@ -52,7 +54,7 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           fetch-tags: true

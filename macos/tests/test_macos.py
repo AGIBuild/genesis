@@ -128,6 +128,7 @@ fi
             "curl": 'out=""; while (($#)); do if [[ $1 == --output ]]; then out=$2; shift 2; else url=$1; shift; fi; done; if [[ -n ${SIMULATE_PROGRESS:-} ]]; then sleep 0.45; else touch "$out"; echo "curl:$url->$(basename "$out")" >> "$LOG"; fi',
             "xattr": 'echo "xattr:$2" >> "$LOG"; exit "${QUARANTINE_STATUS:-0}"',
             "open": 'echo "open:$*" >> "$LOG"',
+            "xcode-select": "exit 0",
             "defaults": r'''
 state_file="$HOME/defaults.state"
 touch "$state_file"
@@ -186,6 +187,7 @@ touch "$target/oh-my-zsh.sh"
             CASK_STATE=str(self.state_cask),
             DOTNET_SDK_STATE=str(self.state_dotnet_sdk),
             DOTNET_TOOL_STATE=str(self.state_dotnet_tool),
+            GENESIS_OS_OVERRIDE="Darwin",
             PATH=f"{bin_path}:/usr/bin:/bin",
             TMPDIR=str(root),
         )

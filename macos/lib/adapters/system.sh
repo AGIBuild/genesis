@@ -3,7 +3,7 @@
 LAST_INSTALLER_FILE=''
 
 system_is_macos() {
-  [[ $(uname -s) == Darwin ]]
+  [[ ${GENESIS_OS_OVERRIDE:-$(uname -s)} == Darwin ]]
 }
 
 system_has_clt() {
@@ -30,6 +30,17 @@ system_extract_plist_version() {
   if [[ -z $version ]] && command -v mdls >/dev/null 2>&1; then
     version=$(mdls -raw -name kMDItemVersion "$app_dir" 2>/dev/null) || version=''
     [[ $version == '(null)' ]] && version=''
+  fi
+  if [[ -z $version ]] && command -v python3 >/dev/null 2>&1; then
+    version=$(python3 - "$plist" <<'PY' 2>/dev/null
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    d = plistlib.load(f)
+v = d.get("CFBundleShortVersionString") or d.get("CFBundleVersion") or ""
+if v:
+    print(v)
+PY
+) || version=''
   fi
   printf '%s\n' "${version:-installed}"
 }

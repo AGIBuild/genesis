@@ -207,7 +207,7 @@ live_board_draw() {
 # gives zero-latency, unbuffered, 100% accurate phase + downloaded byte telemetry!
 live_board_inspect_tree() {
   local root_pid=$1
-  ps -axo pid=,ppid=,args= 2>/dev/null | awk -v r="$root_pid" '
+  ps -eo pid=,ppid=,args= 2>/dev/null | awk -v r="$root_pid" '
     {
       pid = $1
       ppid[pid] = $2
@@ -292,6 +292,10 @@ live_board_format_dl_telemetry() {
   }'
 }
 
+live_board_file_size() {
+  stat -f%z "$1" 2>/dev/null || stat -c%s "$1" 2>/dev/null || printf '0\n'
+}
+
 live_board_extract_phase() {
   local log_file=$1 pkg_spec=$2 last_line pct dl_file bytes
   if [[ -s $log_file ]]; then
@@ -334,7 +338,7 @@ live_board_extract_phase() {
   if [[ $pkg_spec == brew:* || $pkg_spec == cask:* ]] && [[ -n $LIVE_BREW_CACHE_DIR && -d "$LIVE_BREW_CACHE_DIR/downloads" ]]; then
     dl_file=$(ls -t "$LIVE_BREW_CACHE_DIR/downloads"/*.incomplete 2>/dev/null | head -n 1) || dl_file=''
     if [[ -n $dl_file && -f $dl_file ]]; then
-      bytes=$(stat -f%z "$dl_file" 2>/dev/null) || bytes=0
+      bytes=$(live_board_file_size "$dl_file")
       if ((bytes > 0)); then
         live_board_format_dl_telemetry "$bytes" 0
         return 0
@@ -391,10 +395,10 @@ live_board_run_cmd() {
           dl_path=${tree_info#CURL|}
           cur_bytes=0
           if [[ -n $dl_path && -f $dl_path ]]; then
-            cur_bytes=$(stat -f%z "$dl_path" 2>/dev/null) || cur_bytes=0
+            cur_bytes=$(live_board_file_size "$dl_path")
           elif [[ -n $LIVE_BREW_CACHE_DIR && -d "$LIVE_BREW_CACHE_DIR/downloads" ]]; then
             dl_path=$(ls -t "$LIVE_BREW_CACHE_DIR/downloads"/*.incomplete 2>/dev/null | head -n 1) || dl_path=''
-            [[ -n $dl_path && -f $dl_path ]] && { cur_bytes=$(stat -f%z "$dl_path" 2>/dev/null) || cur_bytes=0; }
+            [[ -n $dl_path && -f $dl_path ]] && cur_bytes=$(live_board_file_size "$dl_path")
           fi
           if ((now_sec > prev_sample_sec && cur_bytes >= prev_sample_bytes && prev_sample_bytes > 0)); then
             live_bps=$(( (cur_bytes - prev_sample_bytes) / (now_sec - prev_sample_sec) ))

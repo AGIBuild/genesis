@@ -128,7 +128,7 @@ brew_index_is_fresh() {
 
 brew_kill_pid_tree() {
   local root_pid=$1 cpid
-  for cpid in $(ps -axo pid=,ppid= 2>/dev/null | awk -v r="$root_pid" '
+  for cpid in $(ps -eo pid=,ppid= 2>/dev/null | awk -v r="$root_pid" '
     { ppid[$1] = $2 }
     END {
       for (p in ppid) {

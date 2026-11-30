@@ -10,11 +10,11 @@ Reference guide for GENESIS declarative software catalogs, detection strategies,
 
 Every platform maintains a **Single Source of Truth** catalog file with zero hardcoded package version numbers:
 
-| Platform | Software Catalog | Editor Extensions Catalog |
-| :--- | :--- | :--- |
-| **Linux** | [linux/catalog/software.list](../linux/catalog/software.list) | *(N/A — headless / CLI focused)* |
-| **macOS** | [macos/catalog/software.list](../macos/catalog/software.list) | [macos/catalog/editor-extensions.list](../macos/catalog/editor-extensions.list) |
-| **Windows** | [windows/catalog/software.json](../windows/catalog/software.json) | [windows/catalog/editor-extensions.json](../windows/catalog/editor-extensions.json) |
+| Platform | Software & AI Skills Catalog | Role Presets Catalog | Editor Extensions Catalog |
+| :--- | :--- | :--- | :--- |
+| **Linux** | [linux/catalog/software.list](../linux/catalog/software.list) | [linux/catalog/roles.list](../linux/catalog/roles.list) | *(N/A — headless / CLI focused)* |
+| **macOS** | [macos/catalog/software.list](../macos/catalog/software.list) | [macos/catalog/roles.list](../macos/catalog/roles.list) | [macos/catalog/editor-extensions.list](../macos/catalog/editor-extensions.list) |
+| **Windows** | [windows/catalog/software.json](../windows/catalog/software.json) | [windows/catalog/roles.json](../windows/catalog/roles.json) | [windows/catalog/editor-extensions.json](../windows/catalog/editor-extensions.json) |
 
 ---
 
@@ -30,10 +30,10 @@ id | name | profile | auto_source | detect | official_installer | official_page 
 
 - **Use `-`** for any optional column (`auto_source`, `official_installer`, `official_page`) that does not apply.
 - **Supported `auto_source` schemes**:
-  - **macOS**: `brew:<formula>`, `cask:<token>`, `dotnet-tool:<pkg>`, `git:<https_url>`, `-`
-  - **Linux**: `apt:<pkg>`, `gh-release:<owner>/<repo>:<bin>`, `git:<https_url>`, `-`
+  - **macOS**: `brew:<formula>`, `cask:<token>`, `dotnet-tool:<pkg>`, `npx-skill:<owner>/<repo>#<skill>`, `git:<https_url>`, `-`
+  - **Linux**: `apt:<pkg>`, `gh-release:<owner>/<repo>:<bin>`, `script:<https_url>`, `git:<https_url>`, `-`
 - **Supported `detect` schemes**:
-  - **macOS**: `formula:<formula>`, `cask:<token>`, `cmd:<bin>`, `app:<Bundle.app>`, `font:<Prefix>`, `dotnet-sdk:any`, `dotnet-tool:<pkg>`, `omz:<dir>`
+  - **macOS**: `formula:<formula>`, `cask:<token>`, `cmd:<bin>`, `app:<Bundle.app>`, `font:<Prefix>`, `dotnet-sdk:any`, `dotnet-tool:<pkg>`, `npx-skill:<owner>/<repo>#<skill>`, `omz:<dir>`
   - **Linux**: `dpkg:<pkg>`, `cmd:<bin>`, `omz:<dir>`
 
 ### 2.2 JSON Catalog Schema (Windows)
@@ -47,6 +47,7 @@ Each entry in [windows/catalog/software.json](../windows/catalog/software.json) 
 | `profile` | Yes | Group name (`base`, `dotnet`, `ai`, `dev`, `personal`) |
 | `winget` | No | WinGet package ID; trailing `.*` resolves the newest major version automatically |
 | `dotnetTool` | No | NuGet package ID installed via `dotnet tool install -g` |
+| `npxSkill` | No | Global AI Agent Skill spec (`<owner>/<repo>#<skill>`) installed into `~/.agents/skills/` via `npx skills` |
 | `detectName` | No | Regular expression matched against installed Windows / WinGet package names |
 | `detectCmd` | No | Executable name checked on `PATH` |
 | `detectFont` | No | Wildcard pattern matched against installed user/system fonts |
@@ -65,6 +66,19 @@ Each entry in [windows/catalog/software.json](../windows/catalog/software.json) 
   { "id": "editorconfig.editorconfig", "editors": "all", "desc": "EditorConfig support" }
   ```
   Setting `editors` to `all` installs into both VS Code and Cursor when present; `vscode` installs into VS Code only (e.g., proprietary Marketplace extensions like `ms-dotnettools.csdevkit`).
+
+### 2.4 Role Presets Schema (`roles.list` / `roles.json`)
+
+Role presets combine multiple categories, extra item IDs, and personalization targets—pre-checking items in interactive mode (`setup`) while preserving full manual toggle control:
+
+- **macOS & Linux** ([macos/catalog/roles.list](../macos/catalog/roles.list), [linux/catalog/roles.list](../linux/catalog/roles.list)):
+  ```text
+  role_id | title | profiles | extra_ids | personalize_keys | description
+  ```
+- **Windows** ([windows/catalog/roles.json](../windows/catalog/roles.json)):
+  ```json
+  { "id": "fullstack", "title": "Full-Stack Developer", "profiles": ["base", "dotnet", "ai", "dev"], "extraIds": ["ambitious-ai"], "personalize": ["all"], "desc": "..." }
+  ```
 
 ---
 

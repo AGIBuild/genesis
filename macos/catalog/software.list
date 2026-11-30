@@ -2,8 +2,8 @@
 # Columns:
 #   id | name | profile | auto_source | detect | official_dmg | official_page | desc
 #
-# auto_source:   brew:<formula> | cask:<token> | dotnet-tool:<pkg> | git:<https_url> | -
-# detect:        formula:<formula> | cask:<token> | cmd:<bin> | app:<Bundle.app> | dotnet-sdk:any | dotnet-tool:<pkg> | omz:<dir>
+# auto_source:   brew:<formula> | cask:<token> | dotnet-tool:<pkg> | npx-skill:<owner>/<repo>#<skill> | git:<https_url> | -
+# detect:        formula:<formula> | cask:<token> | cmd:<bin> | app:<Bundle.app> | dotnet-sdk:any | dotnet-tool:<pkg> | npx-skill:<owner>/<repo>#<skill> | omz:<dir>
 # official_dmg:  https://... (evergreen .dmg without hardcoded version) | -
 # official_page: https://...                                            | -
 
@@ -27,6 +27,16 @@ cursor           | Cursor               | ai       | cask:cursor                
 cursor-cli       | Cursor CLI           | ai       | cask:cursor-cli                            | cmd:cursor-agent                 | -                                                                       | https://cursor.com/docs/cli/installation               | Cursor 命令行编程智能体 (cursor-agent)
 deepseek-harness | DeepSeek Harness     | ai       | cask:deepseek-harness                      | app:DeepSeek Harness.app         | -                                                                       | https://www.deepseek.com/harness/                      | 插件化 AI Agent 桌面工作台
 bionic           | Bionic               | ai       | cask:lm-studio-bionic                      | app:Bionic.app                   | -                                                                       | https://lmstudio.ai/                                   | LM Studio 出品的本地与开源模型 AI Agent 桌面端
+
+# --- Global AI Agent Skills (~/.agents/skills via `npx skills`) ---
+ambitious-ai        | ambitious-ai        | ai-skills | npx-skill:AGIBuild/ambitious-ai#ambitious-ai                         | npx-skill:AGIBuild/ambitious-ai#ambitious-ai                         | - | - | 从深度、高度、广度三维框架重塑复杂任务并深挖落地
+drawio-skill        | drawio-skill        | ai-skills | npx-skill:Agents365-ai/drawio-skill#drawio-skill                     | npx-skill:Agents365-ai/drawio-skill#drawio-skill                     | - | - | 生成、同步、审查和导出可编辑的 .drawio 架构图与流程图
+ffmpeg-skill        | ffmpeg-skill        | ai-skills | npx-skill:kajisho5/ffmpeg-skill#ffmpeg-skill                         | npx-skill:kajisho5/ffmpeg-skill#ffmpeg-skill                         | - | - | 基于本地 FFmpeg 的音视频剪辑、字幕、响度与多平台导出
+find-skills         | find-skills         | ai-skills | npx-skill:vercel-labs/skills#find-skills                             | npx-skill:vercel-labs/skills#find-skills                             | - | - | 检索、发现并安装开放生态中的 Agent Skills
+i-have-adhd         | i-have-adhd         | ai-skills | npx-skill:ayghri/i-have-adhd#i-have-adhd                             | npx-skill:ayghri/i-have-adhd#i-have-adhd                             | - | - | ADHD 友好的行动优先、分步编号与跨轮状态保持输出模式
+last30days          | last30days          | ai-skills | npx-skill:mvanhorn/last30days-skill#last30days                       | npx-skill:mvanhorn/last30days-skill#last30days                       | - | - | 搜索并汇总近 30 天最新动态与信息源诊断
+modern-web-guidance | modern-web-guidance | ai-skills | npx-skill:GoogleChrome/modern-web-guidance#modern-web-guidance       | npx-skill:GoogleChrome/modern-web-guidance#modern-web-guidance       | - | - | 现代前端 HTML/CSS 与客户端 JS 最佳实践检索指南
+openmotion          | openmotion          | ai-skills | npx-skill:nexu-io/openmotion#openmotion                              | npx-skill:nexu-io/openmotion#openmotion                              | - | - | 连接 OpenMotion Cloud Studio 创建与编辑视频项目
 
 # --- Full-Stack Runtime, Containers, Database, API, Media & Terminal ---
 mise             | mise                 | dev      | brew:mise                                  | formula:mise                     | -                                                                       | -                                                      | 多语言运行时与环境变量版本管理器

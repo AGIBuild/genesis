@@ -11,6 +11,14 @@ CATALOG_PAGES=()
 CATALOG_DESCS=()
 CATALOG_PROFILE_LIST=()
 
+ROLE_COUNT=0
+ROLE_IDS=()
+ROLE_TITLES=()
+ROLE_PROFILES=()
+ROLE_EXTRA_IDS=()
+ROLE_P13N_KEYS=()
+ROLE_DESCS=()
+
 catalog_trim() {
   local s=$1
   s="${s#"${s%%[![:space:]]*}"}"
@@ -25,6 +33,80 @@ catalog_has_profile() {
     if [[ $p == "$target" ]]; then return 0; fi
   done
   return 1
+}
+
+catalog_find_role() {
+  local target=$1 i
+  for ((i = 0; i < ROLE_COUNT; i++)); do
+    if [[ ${ROLE_IDS[i]} == "$target" ]]; then
+      printf '%d\n' "$i"
+      return 0
+    fi
+  done
+  return 1
+}
+
+catalog_has_role_or_profile() {
+  local target=$1
+  catalog_find_role "$target" >/dev/null 2>&1 || catalog_has_profile "$target"
+}
+
+roles_load() {
+  local file=$1 line lineno=0 rest col
+  local -a fields
+  local rid rtitle rprofs rextra rp13n rdesc
+
+  ROLE_COUNT=0
+  ROLE_IDS=()
+  ROLE_TITLES=()
+  ROLE_PROFILES=()
+  ROLE_EXTRA_IDS=()
+  ROLE_P13N_KEYS=()
+  ROLE_DESCS=()
+
+  [[ -f $file ]] || return 0
+
+  while IFS= read -r line || [[ -n $line ]]; do
+    lineno=$((lineno + 1))
+    col=$(catalog_trim "$line")
+    case $col in ''|\#*) continue ;; esac
+
+    fields=()
+    rest="$line|"
+    while [[ $rest == *'|'* ]]; do
+      col=$(catalog_trim "${rest%%|*}")
+      fields+=("$col")
+      rest=${rest#*|}
+    done
+
+    if ((${#fields[@]} != 6)); then
+      printf 'GENESIS: %s:%d: expected 6 pipe-separated columns in roles catalog, got %d\n' "$file" "$lineno" "${#fields[@]}" >&2
+      return 1
+    fi
+
+    rid=${fields[0]}
+    rtitle=${fields[1]}
+    rprofs=${fields[2]}
+    rextra=${fields[3]}
+    rp13n=${fields[4]}
+    rdesc=${fields[5]}
+
+    [[ $rid =~ ^[a-z0-9][a-z0-9_-]*$ ]] || {
+      printf 'GENESIS: %s:%d: invalid role id "%s"\n' "$file" "$lineno" "$rid" >&2
+      return 1
+    }
+    [[ $rprofs == - ]] && rprofs=''
+    [[ $rextra == - ]] && rextra=''
+    [[ $rp13n == - ]] && rp13n=''
+
+    ROLE_IDS+=("$rid")
+    ROLE_TITLES+=("$rtitle")
+    ROLE_PROFILES+=("$rprofs")
+    ROLE_EXTRA_IDS+=("$rextra")
+    ROLE_P13N_KEYS+=("$rp13n")
+    ROLE_DESCS+=("$rdesc")
+    ROLE_COUNT=$((ROLE_COUNT + 1))
+  done < "$file"
 }
 
 catalog_find_id() {
@@ -202,11 +284,22 @@ catalog_resolve_method() {
   fi
 }
 
+catalog_append_unique_index() {
+  local target=$1 existing
+  if ((${#FILTERED_INDICES[@]} > 0)); then
+    for existing in "${FILTERED_INDICES[@]}"; do
+      if ((existing == target)); then return 0; fi
+    done
+  fi
+  FILTERED_INDICES+=("$target")
+}
+
 catalog_filter_indices() {
   local only_csv=$1
   shift
   local -a profiles=("$@")
-  local token idx i p matched
+  local -a expanded_profs=() extra_id_list=()
+  local token idx i p r_idx sub tok
   FILTERED_INDICES=()
 
   if [[ -n $only_csv ]]; then
@@ -218,25 +311,75 @@ catalog_filter_indices() {
         printf 'GENESIS: unknown software id "%s"\n' "$token" >&2
         return 1
       }
-      matched=false
-      if ((${#FILTERED_INDICES[@]} > 0)); then
-        for i in "${FILTERED_INDICES[@]}"; do
-          if ((i == idx)); then matched=true; break; fi
-        done
-      fi
-      if ! $matched; then FILTERED_INDICES+=("$idx"); fi
+      catalog_append_unique_index "$idx"
     done
-    return 0
   fi
 
-  for ((i = 0; i < CATALOG_COUNT; i++)); do
-    if ((${#profiles[@]} > 0)); then
-      for p in "${profiles[@]}"; do
-        if [[ ${CATALOG_PROFILES[i]} == "$p" ]]; then
-          FILTERED_INDICES+=("$i")
+  if ((${#profiles[@]} > 0)); then
+    for p in "${profiles[@]}"; do
+      if r_idx=$(catalog_find_role "$p" 2>/dev/null); then
+        if [[ -n ${ROLE_PROFILES[r_idx]} ]]; then
+          IFS=',' read -r -a _rp_toks <<< "${ROLE_PROFILES[r_idx]}"
+          for sub in ${_rp_toks[@]+"${_rp_toks[@]}"}; do
+            sub=$(catalog_trim "$sub")
+            [[ -n $sub ]] && expanded_profs+=("$sub")
+          done
+        fi
+        if [[ -n ${ROLE_EXTRA_IDS[r_idx]} ]]; then
+          IFS=',' read -r -a _re_toks <<< "${ROLE_EXTRA_IDS[r_idx]}"
+          for tok in ${_re_toks[@]+"${_re_toks[@]}"}; do
+            tok=$(catalog_trim "$tok")
+            [[ -n $tok ]] && extra_id_list+=("$tok")
+          done
+        fi
+      else
+        expanded_profs+=("$p")
+      fi
+    done
+
+    for ((i = 0; i < CATALOG_COUNT; i++)); do
+      local item_matched=false
+      for sub in ${expanded_profs[@]+"${expanded_profs[@]}"}; do
+        if [[ ${CATALOG_PROFILES[i]} == "$sub" ]]; then
+          item_matched=true
           break
+        fi
+      done
+      if ! $item_matched; then
+        for tok in ${extra_id_list[@]+"${extra_id_list[@]}"}; do
+          if [[ ${CATALOG_IDS[i]} == "$tok" ]]; then
+            item_matched=true
+            break
+          fi
+        done
+      fi
+      if $item_matched; then
+        catalog_append_unique_index "$i"
+      fi
+    done
+  fi
+  return 0
+}
+
+role_resolve_personalize_csv() {
+  local p r_idx rp out='' tok
+  for p in "$@"; do
+    if r_idx=$(catalog_find_role "$p" 2>/dev/null); then
+      rp=${ROLE_P13N_KEYS[r_idx]}
+      [[ -n $rp ]] || continue
+      if [[ $rp == all ]]; then
+        printf 'all\n'
+        return 0
+      fi
+      IFS=',' read -r -a _p_toks <<< "$rp"
+      for tok in ${_p_toks[@]+"${_p_toks[@]}"}; do
+        tok=$(catalog_trim "$tok")
+        [[ -n $tok ]] || continue
+        if [[ ",$out," != *",$tok,"* ]]; then
+          out=${out:+$out,}$tok
         fi
       done
     fi
   done
+  printf '%s\n' "$out"
 }

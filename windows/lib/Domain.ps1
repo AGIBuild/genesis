@@ -69,6 +69,7 @@ function Read-GenesisCatalog {
         $profileName = ([string]$entry.profile).ToLowerInvariant()
         $winget = if ($entry.PSObject.Properties['winget']) { [string]$entry.winget } else { '' }
         $dotnetTool = if ($entry.PSObject.Properties['dotnetTool']) { [string]$entry.dotnetTool } else { '' }
+        $npxSkill = if ($entry.PSObject.Properties['npxSkill']) { [string]$entry.npxSkill } else { '' }
         $dotnetSdk = if ($entry.PSObject.Properties['dotnetSdk']) { [string]$entry.dotnetSdk } else { '' }
         $detectName = if ($entry.PSObject.Properties['detectName']) { [string]$entry.detectName } else { '' }
         $detectCmd = if ($entry.PSObject.Properties['detectCmd']) { [string]$entry.detectCmd } else { '' }
@@ -109,6 +110,12 @@ function Read-GenesisCatalog {
                 }
                 $autoProvider = 'dotnet-tool'
                 $autoSpec = $dotnetTool
+            } elseif ($npxSkill) {
+                if ($npxSkill -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+#[a-z0-9][a-z0-9._-]*$') {
+                    throw "Invalid npxSkill spec '$npxSkill' for '$id' in $Path"
+                }
+                $autoProvider = 'npx-skill'
+                $autoSpec = $npxSkill
             } elseif ($entry.PSObject.Properties['scriptUrl'] -and [string]$entry.scriptUrl) {
                 $scriptUrl = [string]$entry.scriptUrl
                 if ($scriptUrl -notmatch '^https://\S+$') {
@@ -133,6 +140,7 @@ function Read-GenesisCatalog {
             AutoSpec     = $autoSpec
             WinGet       = $winget
             DotNetTool   = $dotnetTool
+            NpxSkill     = $npxSkill
             DotNetSdk    = $dotnetSdk
             DetectName   = $detectName
             DetectCmd    = $detectCmd
@@ -144,7 +152,7 @@ function Read-GenesisCatalog {
             HasOfficial  = $hasOfficial
         }
         foreach ($extraProp in $entry.PSObject.Properties) {
-            if ($extraProp.Name -notin @('id', 'name', 'profile', 'winget', 'dotnetTool', 'dotnetSdk', 'detectName', 'detectCmd', 'detectFont', 'installerUrl', 'officialUrl', 'desc') -and -not $props.Contains($extraProp.Name)) {
+            if ($extraProp.Name -notin @('id', 'name', 'profile', 'winget', 'dotnetTool', 'npxSkill', 'dotnetSdk', 'detectName', 'detectCmd', 'detectFont', 'installerUrl', 'officialUrl', 'desc') -and -not $props.Contains($extraProp.Name)) {
                 $props[$extraProp.Name] = $extraProp.Value
             }
         }
@@ -165,18 +173,68 @@ function Get-GenesisCatalogProfiles {
     return $profiles.ToArray()
 }
 
+function Read-GenesisRoles {
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        return @()
+    }
+    $raw = [string](Get-Content -LiteralPath $Path -Raw -Encoding UTF8)
+    if ([string]::IsNullOrWhiteSpace($raw)) { return @() }
+    $parsed = @(ConvertFrom-Json -InputObject $raw)
+    $roles = [Collections.Generic.List[pscustomobject]]::new()
+    foreach ($r in $parsed) {
+        $rid = ([string]$r.id).Trim().ToLowerInvariant()
+        if ($rid -notmatch '^[a-z0-9][a-z0-9_-]*$') {
+            throw "Invalid role id '$rid' in $Path"
+        }
+        $roles.Add([pscustomobject]@{
+            Id          = $rid
+            Title       = [string]$r.title
+            Profiles    = @($r.profiles | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim().ToLowerInvariant() })
+            ExtraIds    = @($r.extraIds | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim().ToLowerInvariant() })
+            Personalize = @($r.personalize | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim().ToLowerInvariant() })
+            Desc        = [string]$r.desc
+        })
+    }
+    return $roles.ToArray()
+}
+
+function Resolve-GenesisRolePersonalizeKeys {
+    param(
+        [AllowEmptyCollection()][object[]]$Roles = @(),
+        [AllowEmptyCollection()][string[]]$SelectedNames = @()
+    )
+    if ($Roles.Count -eq 0 -or $SelectedNames.Count -eq 0) { return @() }
+    $roleMap = @{}
+    foreach ($r in $Roles) { $roleMap[$r.Id] = $r }
+    $keys = [Collections.Generic.List[string]]::new()
+    foreach ($raw in $SelectedNames) {
+        foreach ($part in ($raw -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })) {
+            if ($roleMap.ContainsKey($part)) {
+                foreach ($pk in $roleMap[$part].Personalize) {
+                    if ($pk -eq 'all') { return @('all') }
+                    if (-not $keys.Contains($pk)) { $keys.Add($pk) }
+                }
+            }
+        }
+    }
+    return $keys.ToArray()
+}
+
 function Select-GenesisCatalogItems {
     param(
         [Parameter(Mandatory)][object[]]$Catalog,
         [string[]]$Profiles = @('base'),
-        [string[]]$OnlyIds = @()
+        [string[]]$OnlyIds = @(),
+        [AllowEmptyCollection()][object[]]$Roles = @()
     )
 
+    $byId = @{}
+    foreach ($item in $Catalog) { $byId[$item.Id] = $item }
+    $result = [Collections.Generic.List[object]]::new()
+    $added = @{}
+
     if ($OnlyIds.Count -gt 0) {
-        $byId = @{}
-        foreach ($item in $Catalog) { $byId[$item.Id] = $item }
-        $result = [Collections.Generic.List[object]]::new()
-        $added = @{}
         foreach ($rawId in $OnlyIds) {
             foreach ($id in ($rawId -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })) {
                 if (-not $byId.ContainsKey($id)) {
@@ -188,23 +246,46 @@ function Select-GenesisCatalogItems {
                 }
             }
         }
-        return $result.ToArray()
+        if (-not $PSBoundParameters.ContainsKey('Profiles')) {
+            return $result.ToArray()
+        }
     }
 
     $availableProfiles = Get-GenesisCatalogProfiles -Catalog $Catalog
-    $normalized = [Collections.Generic.List[string]]::new()
+    $roleMap = @{}
+    foreach ($r in $Roles) { $roleMap[$r.Id] = $r }
+
+    $expandedProfiles = [Collections.Generic.List[string]]::new()
+    $roleExtraIds = [Collections.Generic.List[string]]::new()
+
     foreach ($p in $Profiles) {
         foreach ($part in ($p -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })) {
-            if ($availableProfiles -notcontains $part) {
-                throw "Unknown profile '$part' (available: $($availableProfiles -join ', '))."
-            }
-            if (-not $normalized.Contains($part)) {
-                $normalized.Add($part)
+            if ($roleMap.ContainsKey($part)) {
+                foreach ($rp in $roleMap[$part].Profiles) {
+                    if (-not $expandedProfiles.Contains($rp)) { $expandedProfiles.Add($rp) }
+                }
+                foreach ($eid in $roleMap[$part].ExtraIds) {
+                    if (-not $roleExtraIds.Contains($eid)) { $roleExtraIds.Add($eid) }
+                }
+            } elseif ($availableProfiles -contains $part) {
+                if (-not $expandedProfiles.Contains($part)) { $expandedProfiles.Add($part) }
+            } else {
+                $roleList = if ($Roles.Count -gt 0) { "roles: $(($Roles | ForEach-Object { $_.Id }) -join ', '); " } else { '' }
+                throw "Unknown profile '$part' (${roleList}profiles: $($availableProfiles -join ', '))."
             }
         }
     }
 
-    return @($Catalog | Where-Object { $normalized.Contains($_.Profile) })
+    foreach ($item in $Catalog) {
+        if ($expandedProfiles.Contains($item.Profile) -or $roleExtraIds.Contains($item.Id)) {
+            if (-not $added.ContainsKey($item.Id)) {
+                $added[$item.Id] = $true
+                $result.Add($item)
+            }
+        }
+    }
+
+    return $result.ToArray()
 }
 
 function Resolve-GenesisInstallChannel {

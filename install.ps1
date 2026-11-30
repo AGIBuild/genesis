@@ -1,20 +1,25 @@
 #requires -Version 5.1
-# GENESIS zero-Git one-line installer for Windows (PowerShell 5.1 & PowerShell 7+).
+# GENESIS unified root entry point & zero-Git one-line installer for Windows (PowerShell 5.1 & PowerShell 7+).
 #
-# Interactive setup:
+# Local repository clone (runs local scripts directly — zero GitHub Release download):
+#   .\install.ps1
+#   .\install.ps1 -Profile FullStack
+#   .\install.ps1 -Action Install -Profile DotNet -Personalize all
+#
+# Fresh machine without Git / clone (downloads & verifies latest GitHub Release):
 #   irm https://raw.githubusercontent.com/AGIBuild/genesis/main/install.ps1 | iex
-#
-# Headless / scripted setup:
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/AGIBuild/genesis/main/install.ps1))) -Profile FullStack
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/AGIBuild/genesis/main/install.ps1))) -Action Install -Profile DotNet,Dev -Personalize all
 
 param(
     [string]$Action = '',
-    [Alias('Profile')]
+    [Alias('Profile', 'Role')]
     [string[]]$PackageProfile = @(),
     [string[]]$Only = @(),
     [string[]]$Personalize = @(),
     [string]$AppSource = '',
-    [switch]$ConfigureShell
+    [switch]$ConfigureShell,
+    [switch]$UpgradeSkills
 )
 
 $ErrorActionPreference = 'Stop'
@@ -168,110 +173,137 @@ $archiveUrlOverride = if ($env:GENESIS_ARCHIVE_URL) { $env:GENESIS_ARCHIVE_URL }
 $checksumsUrlOverride = if ($env:GENESIS_CHECKSUMS_URL) { $env:GENESIS_CHECKSUMS_URL } else { '' }
 $skipRun = ($env:GENESIS_SKIP_RUN -eq '1')
 $noModifyPath = ($env:GENESIS_NO_MODIFY_PATH -eq '1')
+$forceRelease = ($env:GENESIS_FORCE_RELEASE -eq '1')
+$noShim = ($env:GENESIS_NO_SHIM -eq '1')
 
-$archiveName = 'genesis-windows.zip'
-if (-not [string]::IsNullOrWhiteSpace($archiveUrlOverride)) {
-    $archiveUrl = $archiveUrlOverride
-    $sumsUrl = $checksumsUrlOverride
-} else {
-    if ($version -eq 'latest') {
-        $baseUrl = "https://github.com/$repo/releases/latest/download"
-    } else {
-        $baseUrl = "https://github.com/$repo/releases/download/$version"
-    }
-    $archiveUrl = Resolve-GenesisProxyUrl -Url "$baseUrl/$archiveName" -Proxy $ghProxy
-    $sumsUrl = Resolve-GenesisProxyUrl -Url "$baseUrl/SHA256SUMS" -Proxy $ghProxy
-}
+function Write-GenesisWindowsShims {
+    param(
+        [Parameter(Mandatory)][string]$EntryPath,
+        [Parameter(Mandatory)][string]$TargetBinDir,
+        [bool]$SkipPersistPath
+    )
+    if ($noShim) { return }
+    [void][IO.Directory]::CreateDirectory($TargetBinDir)
 
-$tmpDir = Join-Path ([IO.Path]::GetTempPath()) ("genesis-install-" + [Guid]::NewGuid().ToString('N'))
-[void][IO.Directory]::CreateDirectory($tmpDir)
-
-try {
-    $archivePath = Join-Path $tmpDir $archiveName
-    Write-GenesisInstallerMessage "Downloading $archiveName ($version)..."
-    Invoke-GenesisDownload -Url $archiveUrl -Destination $archivePath
-
-    if (-not [string]::IsNullOrWhiteSpace($sumsUrl)) {
-        $sumsPath = Join-Path $tmpDir 'SHA256SUMS'
-        $sumsDownloaded = $false
-        try {
-            Invoke-GenesisDownload -Url $sumsUrl -Destination $sumsPath
-            $sumsDownloaded = $true
-        } catch {
-            if (-not [string]::IsNullOrWhiteSpace($checksumsUrlOverride)) {
-                throw "GENESIS: failed to download checksums from ${sumsUrl}: $($_.Exception.Message)"
-            }
-            Write-GenesisInstallerMessage 'Warning: SHA256SUMS not available for this release; skipping verification.'
-        }
-        if ($sumsDownloaded) {
-            Assert-GenesisChecksum -ArchiveFile $archivePath -ArchiveName $archiveName -SumsFile $sumsPath
-            Write-GenesisInstallerMessage "Verified SHA256 checksum for $archiveName."
-        }
-    }
-
-    $stageDir = Join-Path $tmpDir 'stage'
-    [void][IO.Directory]::CreateDirectory($stageDir)
-    Expand-Archive -LiteralPath $archivePath -DestinationPath $stageDir -Force
-
-    $stagedEntry = Join-Path (Join-Path $stageDir 'windows') 'Setup.ps1'
-    if (-not (Test-Path -LiteralPath $stagedEntry -PathType Leaf)) {
-        throw 'GENESIS: invalid archive: missing windows/Setup.ps1'
-    }
-
-    $installParent = Split-Path -Parent $installDir
-    if ($installParent) {
-        [void][IO.Directory]::CreateDirectory($installParent)
-    }
-    if (Test-Path -LiteralPath $installDir) {
-        Remove-Item -LiteralPath $installDir -Recurse -Force
-    }
-    try {
-        Move-Item -LiteralPath $stageDir -Destination $installDir
-    } catch {
-        Copy-Item -LiteralPath $stageDir -Destination $installDir -Recurse -Force
-    }
-
-    $entry = Join-Path (Join-Path $installDir 'windows') 'Setup.ps1'
-    [void][IO.Directory]::CreateDirectory($binDir)
-
-    $escapedEntry = $entry.Replace("'", "''")
+    $escapedEntry = $EntryPath.Replace("'", "''")
     $psShim = @"
 & '$escapedEntry' @args
 "@
-    Set-Content -LiteralPath (Join-Path $binDir 'genesis.ps1') -Value $psShim -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $TargetBinDir 'genesis.ps1') -Value $psShim -Encoding UTF8
 
     $cmdShim = @"
 @echo off
 setlocal
 where pwsh >nul 2>nul
 if %errorlevel%==0 (
-  pwsh -NoProfile -ExecutionPolicy Bypass -File "$entry" %*
+  pwsh -NoProfile -ExecutionPolicy Bypass -File "$EntryPath" %*
 ) else (
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$entry" %*
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$EntryPath" %*
 )
 exit /b %errorlevel%
 "@
-    Set-Content -LiteralPath (Join-Path $binDir 'genesis.cmd') -Value $cmdShim -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $TargetBinDir 'genesis.cmd') -Value $cmdShim -Encoding ASCII
 
-    Add-GenesisBinToPath -BinDir $binDir -SkipPersist:$noModifyPath
-    Write-GenesisInstallerMessage "Installed GENESIS to $installDir (command: $(Join-Path $binDir 'genesis.cmd'))"
-} finally {
-    Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+    Add-GenesisBinToPath -BinDir $TargetBinDir -SkipPersist:$SkipPersistPath
+}
+
+$localEntry = if ($PSScriptRoot) { Join-Path (Join-Path $PSScriptRoot 'windows') 'Setup.ps1' } else { '' }
+$localCatalog = if ($PSScriptRoot) { Join-Path (Join-Path (Join-Path $PSScriptRoot 'windows') 'catalog') 'software.json' } else { '' }
+$useLocalCheckout = (-not $forceRelease) -and
+    [string]::IsNullOrWhiteSpace($archiveUrlOverride) -and
+    (-not [string]::IsNullOrWhiteSpace($localEntry)) -and
+    (Test-Path -LiteralPath $localEntry -PathType Leaf) -and
+    (Test-Path -LiteralPath $localCatalog -PathType Leaf)
+
+$effectiveAction = if ($Action) { $Action } else { 'Setup' }
+
+if ($useLocalCheckout) {
+    $entry = $localEntry
+    if ($skipRun -or ($effectiveAction -notin @('Plan', 'Check'))) {
+        Write-GenesisWindowsShims -EntryPath $entry -TargetBinDir $binDir -SkipPersistPath:$noModifyPath
+    }
+    Write-GenesisInstallerMessage "Using local repository checkout at $PSScriptRoot (skipping release download)."
+} else {
+    $archiveName = 'genesis-windows.zip'
+    if (-not [string]::IsNullOrWhiteSpace($archiveUrlOverride)) {
+        $archiveUrl = $archiveUrlOverride
+        $sumsUrl = $checksumsUrlOverride
+    } else {
+        if ($version -eq 'latest') {
+            $baseUrl = "https://github.com/$repo/releases/latest/download"
+        } else {
+            $baseUrl = "https://github.com/$repo/releases/download/$version"
+        }
+        $archiveUrl = Resolve-GenesisProxyUrl -Url "$baseUrl/$archiveName" -Proxy $ghProxy
+        $sumsUrl = Resolve-GenesisProxyUrl -Url "$baseUrl/SHA256SUMS" -Proxy $ghProxy
+    }
+
+    $tmpDir = Join-Path ([IO.Path]::GetTempPath()) ("genesis-install-" + [Guid]::NewGuid().ToString('N'))
+    [void][IO.Directory]::CreateDirectory($tmpDir)
+
+    try {
+        $archivePath = Join-Path $tmpDir $archiveName
+        Write-GenesisInstallerMessage "Downloading $archiveName ($version)..."
+        Invoke-GenesisDownload -Url $archiveUrl -Destination $archivePath
+
+        if (-not [string]::IsNullOrWhiteSpace($sumsUrl)) {
+            $sumsPath = Join-Path $tmpDir 'SHA256SUMS'
+            $sumsDownloaded = $false
+            try {
+                Invoke-GenesisDownload -Url $sumsUrl -Destination $sumsPath
+                $sumsDownloaded = $true
+            } catch {
+                if (-not [string]::IsNullOrWhiteSpace($checksumsUrlOverride)) {
+                    throw "GENESIS: failed to download checksums from ${sumsUrl}: $($_.Exception.Message)"
+                }
+                Write-GenesisInstallerMessage 'Warning: SHA256SUMS not available for this release; skipping verification.'
+            }
+            if ($sumsDownloaded) {
+                Assert-GenesisChecksum -ArchiveFile $archivePath -ArchiveName $archiveName -SumsFile $sumsPath
+                Write-GenesisInstallerMessage "Verified SHA256 checksum for $archiveName."
+            }
+        }
+
+        $stageDir = Join-Path $tmpDir 'stage'
+        [void][IO.Directory]::CreateDirectory($stageDir)
+        Expand-Archive -LiteralPath $archivePath -DestinationPath $stageDir -Force
+
+        $stagedEntry = Join-Path (Join-Path $stageDir 'windows') 'Setup.ps1'
+        if (-not (Test-Path -LiteralPath $stagedEntry -PathType Leaf)) {
+            throw 'GENESIS: invalid archive: missing windows/Setup.ps1'
+        }
+
+        $installParent = Split-Path -Parent $installDir
+        if ($installParent) {
+            [void][IO.Directory]::CreateDirectory($installParent)
+        }
+        if (Test-Path -LiteralPath $installDir) {
+            Remove-Item -LiteralPath $installDir -Recurse -Force
+        }
+        try {
+            Move-Item -LiteralPath $stageDir -Destination $installDir
+        } catch {
+            Copy-Item -LiteralPath $stageDir -Destination $installDir -Recurse -Force
+        }
+
+        $entry = Join-Path (Join-Path $installDir 'windows') 'Setup.ps1'
+        Write-GenesisWindowsShims -EntryPath $entry -TargetBinDir $binDir -SkipPersistPath:$noModifyPath
+        Write-GenesisInstallerMessage "Installed GENESIS to $installDir (command: $(Join-Path $binDir 'genesis.cmd'))"
+    } finally {
+        Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
 if ($skipRun) {
     return
 }
 
-$forwardParams = @{}
-if ($Action) { $forwardParams['Action'] = $Action }
+$forwardParams = @{ Action = $effectiveAction }
 if ($PackageProfile.Count -gt 0) { $forwardParams['PackageProfile'] = $PackageProfile }
 if ($Only.Count -gt 0) { $forwardParams['Only'] = $Only }
 if ($Personalize.Count -gt 0) { $forwardParams['Personalize'] = $Personalize }
 if ($AppSource) { $forwardParams['AppSource'] = $AppSource }
 if ($ConfigureShell.IsPresent) { $forwardParams['ConfigureShell'] = $true }
-if ($forwardParams.Count -eq 0) {
-    $forwardParams['Action'] = 'Setup'
-}
+if ($UpgradeSkills.IsPresent) { $forwardParams['UpgradeSkills'] = $true }
 
 & $entry @forwardParams

@@ -78,11 +78,11 @@ service_index_in_list() {
   return 1
 }
 
-# Automatically includes missing catalog prerequisites required by selected items (e.g., dotnet-sdk for dotnet-tool, git for git repos).
+# Automatically includes missing catalog prerequisites required by selected items (e.g., dotnet-sdk for dotnet-tool, git + node for npx-skill).
 service_expand_prerequisites() {
   EXPANDED_INDICES=("$@")
   AUTO_ADDED_PREREQ_INDICES=()
-  local changed=true idx scheme p_idx prereq_fn prereq_id req_idx
+  local changed=true idx scheme p_idx prereq_fn prereq_out prereq_id req_idx
 
   while $changed; do
     changed=false
@@ -91,17 +91,21 @@ service_expand_prerequisites() {
       p_idx=$(registry_find_provider "$scheme") || continue
       prereq_fn=${PROV_PREREQ_FNS[p_idx]}
       [[ -n $prereq_fn ]] || continue
-      prereq_id=$("$prereq_fn" 2>/dev/null) || prereq_id=''
-      [[ -n $prereq_id ]] || continue
-      req_idx=$(catalog_find_id "$prereq_id" 2>/dev/null) || continue
-      if inventory_item_version "$req_idx" >/dev/null 2>&1; then
-        continue
-      fi
-      if ! service_index_in_list "$req_idx" ${EXPANDED_INDICES[@]+"${EXPANDED_INDICES[@]}"}; then
-        EXPANDED_INDICES+=("$req_idx")
-        AUTO_ADDED_PREREQ_INDICES+=("$req_idx")
-        changed=true
-      fi
+      prereq_out=$("$prereq_fn" "$idx" 2>/dev/null) || prereq_out=''
+      [[ -n $prereq_out ]] || continue
+      while IFS= read -r prereq_id || [[ -n $prereq_id ]]; do
+        prereq_id=$(catalog_trim "$prereq_id")
+        [[ -n $prereq_id ]] || continue
+        req_idx=$(catalog_find_id "$prereq_id" 2>/dev/null) || continue
+        if inventory_item_version "$req_idx" >/dev/null 2>&1; then
+          continue
+        fi
+        if ! service_index_in_list "$req_idx" ${EXPANDED_INDICES[@]+"${EXPANDED_INDICES[@]}"}; then
+          EXPANDED_INDICES+=("$req_idx")
+          AUTO_ADDED_PREREQ_INDICES+=("$req_idx")
+          changed=true
+        fi
+      done <<< "$prereq_out"
     done
   done
 }

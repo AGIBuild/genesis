@@ -19,15 +19,17 @@ No manual pre-installation is required on a fresh Mac:
 Run via the zero-Git one-line installer or directly from the repository root:
 
 ```sh
-# Option 1: Zero-Git bootstrap (installs `genesis` to ~/.local/bin)
+# Option 1: Zero-Git bootstrap on an uncloned Mac (downloads & verifies GitHub Release)
 curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh
 
-# Option 2: Local repository checkout
-./macos/bootstrap.sh setup
+# Option 2: Cloned repository root (executes local scripts directly — zero release download)
+./install.sh
+./install.sh --profile fullstack
 ```
 
-The interactive TUI walks through three stages:
-1. **Automated Software Installation**: Displays built-in profiles (`base`, `dotnet`, `ai`, `dev`, `personal`, `shell`) and skips already installed tools. Navigate with `↑`/`↓`, toggle items with `Space`, toggle a group with `g`, select all with `a`, and press `Enter` to install with live progress tracking.
+The interactive TUI walks through role selection and three stages:
+0. **Role Preset Selection**: Pick `fullstack`, `dotnet`, `frontend`, `ai-creator`, `minimal`, or `custom` (or pass `--profile <role>` on the CLI) to pre-check recommended items while keeping **100% interactive freedom** to check or uncheck any item.
+1. **Automated Software & AI Skills Installation**: Displays built-in categories (`base`, `dotnet`, `ai`, `ai-skills`, `dev`, `personal`, `shell`) and skips already installed tools/skills. Navigate with `↑`/`↓`, toggle items with `Space`, toggle a group with `g`, select all with `a`, and press `Enter` to install with live progress tracking.
 2. **Official Download Fallbacks**: Offers evergreen `.dmg` downloads or official download pages for any remaining uninstalled desktop apps.
 3. **Tool & System Personalization**: Applies modular Git aliases/workflows, Oh My Zsh plugins, Zsh history privacy, `.NET` environment & HTTPS dev certs, VS Code / Cursor extensions, and macOS Finder/keyboard developer defaults—without overwriting existing user files.
 
@@ -36,40 +38,52 @@ The interactive TUI walks through three stages:
 ## 3. CLI Commands & Flags
 
 ```sh
-# Read-only preview of missing packages and personalization states
-./macos/bootstrap.sh plan --profile dotnet --profile ai --profile dev --personalize all
+# Read-only preview by role preset or category profile
+./install.sh plan --profile fullstack --personalize all
 
-# Install by profile or targeted package IDs
-./macos/bootstrap.sh apply --profile dotnet --profile dev
-./macos/bootstrap.sh apply --only dotnet-sdk,dotnet-ef,node,pnpm --packages-only
+# Install by role/profile or targeted software & AI skill IDs
+./install.sh apply --profile ai-creator
+./install.sh apply --only ambitious-ai,ffmpeg-skill --packages-only
 
-# Apply specific personalization targets
-./macos/bootstrap.sh apply --only git --personalize git_aliases,git_workflow,git_bc,gitignore_global,omz_plugins
+# Upgrade all installed global AI Skills to latest GitHub commits
+./install.sh apply --only git,node --upgrade-skills --packages-only
 
 # Verify installation and configuration states
-./macos/bootstrap.sh check --profile dotnet --profile dev
+./install.sh check --profile dotnet
 ```
 
 | Flag | Description |
 | :--- | :--- |
-| `--profile <name>` | Include a software profile (repeatable; `base` is always included) |
-| `--only <id,...>` | Restrict execution to comma-separated catalog IDs |
-| `--personalize <key,...\|all>` | Run specific personalization keys or `all` |
+| `--profile <name,...>` | Role preset (`fullstack`, `dotnet`, `frontend`, `ai-creator`, `minimal`) or category (`base`, `ai`, `ai-skills`, `dev`, `personal`, `shell`); pre-selects items in `setup` mode |
+| `--only <id,...>` | Restrict CLI execution (or pre-select in `setup` mode) to comma-separated catalog IDs |
+| `--personalize <key,...\|all>` | Run (or pre-select in `setup` mode) specific personalization keys or `all` |
 | `--app-source <brew\|official>` | Prefer Homebrew (`brew`, default) or official DMG/download pages (`official`) |
 | `--oh-my-zsh` | Shorthand to add the `shell` profile |
-| `--packages-only` | Process software packages only and skip dotfile/config checks |
+| `--packages-only` | Process software & AI skills only and skip dotfile/config checks |
+| `--upgrade-skills` | Run `npx skills update -g -y` to upgrade installed global AI Skills to newest versions |
 
 ---
 
-## 4. Profiles & Personalization Keys
+## 4. Roles, Categories & Personalization Keys
 
-### Built-in Software Profiles
+### Built-in Role Presets ([catalog/roles.list](./catalog/roles.list))
 
-| Profile | Included Highlights |
+| Role | Focus |
+| :--- | :--- |
+| `fullstack` | `.NET` + Web (`Node.js`/`pnpm`) + Containers/DB + AI workbenches + core engineering AI Skills |
+| `dotnet` | `.NET SDK`, `ILSpy`, `.NET` global tools, `VS Code`, `OrbStack`, `DBeaver`, `Bruno`, `Beyond Compare`, `Copilot CLI`, `Cursor`, and architecture AI Skills |
+| `frontend` | `mise`, `Node.js`, `pnpm`, `VS Code`, `Chrome`, `Cursor`, `Copilot CLI`, `modern-web-guidance`, `ambitious-ai`, `find-skills` |
+| `ai-creator` | All AI coding agents & workbenches + `FFmpeg`/`yt-dlp` + **all 8 global `ai-skills`** |
+| `minimal` | `chezmoi`, `git`, `ripgrep`, `gh`, `jq`, `fzf`, `fd`, `bat` |
+
+### Built-in Software & Skill Categories ([catalog/software.list](./catalog/software.list))
+
+| Category | Included Highlights |
 | :--- | :--- |
 | `base` | `chezmoi`, `git`, `ripgrep` |
 | `dotnet` | `.NET SDK`, `ILSpy`, `dotnet-ef`, `dotnet-outdated`, `dotnet-counters`, `dotnet-trace`, `dotnet-dump` |
 | `ai` | `GitHub Copilot CLI`, `Cursor`, `Cursor CLI`, `DeepSeek Harness`, `Bionic` |
+| `ai-skills` | `ambitious-ai`, `drawio-skill`, `ffmpeg-skill`, `find-skills`, `i-have-adhd`, `last30days`, `modern-web-guidance`, `openmotion` |
 | `dev` | `mise`, `Node.js`, `pnpm`, `VS Code`, `OrbStack`, `DBeaver`, `Bruno`, `gh`, `iTerm2`, `JetBrainsMono Nerd Font`, `Beyond Compare`, `FFmpeg`, `yt-dlp`, `jq`, `fzf`, `fd`, `bat` |
 | `personal` | `1Password`, `Rectangle`, `Google Chrome`, `NetEase Music` |
 | `shell` | `Oh My Zsh` |

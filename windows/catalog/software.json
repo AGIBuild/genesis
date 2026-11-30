@@ -122,6 +122,62 @@
     "desc": "LM Studio 出品的本地与开源模型 AI Agent 桌面端"
   },
   {
+    "id": "ambitious-ai",
+    "name": "ambitious-ai",
+    "profile": "ai-skills",
+    "npxSkill": "AGIBuild/ambitious-ai#ambitious-ai",
+    "desc": "从深度、高度、广度三维框架重塑复杂任务并深挖落地"
+  },
+  {
+    "id": "drawio-skill",
+    "name": "drawio-skill",
+    "profile": "ai-skills",
+    "npxSkill": "Agents365-ai/drawio-skill#drawio-skill",
+    "desc": "生成、同步、审查和导出可编辑的 .drawio 架构图与流程图"
+  },
+  {
+    "id": "ffmpeg-skill",
+    "name": "ffmpeg-skill",
+    "profile": "ai-skills",
+    "npxSkill": "kajisho5/ffmpeg-skill#ffmpeg-skill",
+    "desc": "基于本地 FFmpeg 的音视频剪辑、字幕、响度与多平台导出"
+  },
+  {
+    "id": "find-skills",
+    "name": "find-skills",
+    "profile": "ai-skills",
+    "npxSkill": "vercel-labs/skills#find-skills",
+    "desc": "检索、发现并安装开放生态中的 Agent Skills"
+  },
+  {
+    "id": "i-have-adhd",
+    "name": "i-have-adhd",
+    "profile": "ai-skills",
+    "npxSkill": "ayghri/i-have-adhd#i-have-adhd",
+    "desc": "ADHD 友好的行动优先、分步编号与跨轮状态保持输出模式"
+  },
+  {
+    "id": "last30days",
+    "name": "last30days",
+    "profile": "ai-skills",
+    "npxSkill": "mvanhorn/last30days-skill#last30days",
+    "desc": "搜索并汇总近 30 天最新动态与信息源诊断"
+  },
+  {
+    "id": "modern-web-guidance",
+    "name": "modern-web-guidance",
+    "profile": "ai-skills",
+    "npxSkill": "GoogleChrome/modern-web-guidance#modern-web-guidance",
+    "desc": "现代前端 HTML/CSS 与客户端 JS 最佳实践检索指南"
+  },
+  {
+    "id": "openmotion",
+    "name": "openmotion",
+    "profile": "ai-skills",
+    "npxSkill": "nexu-io/openmotion#openmotion",
+    "desc": "连接 OpenMotion Cloud Studio 创建与编辑视频项目"
+  },
+  {
     "id": "node",
     "name": "Node.js",
     "profile": "dev",

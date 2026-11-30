@@ -1,0 +1,42 @@
+[
+  {
+    "id": "fullstack",
+    "title": "Full-Stack Developer",
+    "profiles": ["base", "dotnet", "ai", "dev"],
+    "extraIds": ["ambitious-ai", "modern-web-guidance", "drawio-skill", "find-skills", "last30days"],
+    "personalize": ["all"],
+    "desc": "全栈研发（.NET + 前端 Node/pnpm + 数据库/API + AI 智能体与核心研发 Skills）"
+  },
+  {
+    "id": "dotnet",
+    "title": ".NET Engineer",
+    "profiles": ["base", "dotnet"],
+    "extraIds": ["copilot-cli", "cursor", "vscode", "dbeaver", "bruno", "gh", "windows-terminal", "nerd-font", "pwsh", "beyond-compare", "jq", "fzf", "fd", "bat", "ambitious-ai", "drawio-skill", "find-skills"],
+    "personalize": ["gitignore_global", "git_aliases", "git_workflow", "git_bc", "ps_readline", "ps_history", "ps_fzf_aliases", "dotnet_env", "dotnet_dev_certs", "editor_exts", "windows_dev_prefs"],
+    "desc": ".NET 后端与桌面研发（.NET SDK / Visual Studio / 全局工具 + 对比调试 + 架构 Skills）"
+  },
+  {
+    "id": "frontend",
+    "title": "Frontend & Web Dev",
+    "profiles": ["base"],
+    "extraIds": ["copilot-cli", "cursor", "cursor-cli", "node", "pnpm", "vscode", "bruno", "gh", "windows-terminal", "nerd-font", "pwsh", "jq", "fzf", "fd", "bat", "chrome", "ambitious-ai", "modern-web-guidance", "find-skills", "last30days"],
+    "personalize": ["gitignore_global", "git_aliases", "git_workflow", "ps_readline", "ps_history", "ps_fzf_aliases", "pnpm_shortcuts", "editor_exts", "windows_dev_prefs"],
+    "desc": "现代前端与 Web 研发（Node.js/pnpm + 编辑器与浏览器 + Web 最佳实践 Skills）"
+  },
+  {
+    "id": "ai-creator",
+    "title": "AI & Agent Builder",
+    "profiles": ["base", "ai", "ai-skills"],
+    "extraIds": ["node", "pnpm", "vscode", "gh", "windows-terminal", "nerd-font", "pwsh", "ffmpeg", "yt-dlp", "jq", "fzf", "fd", "bat"],
+    "personalize": ["gitignore_global", "git_aliases", "git_workflow", "ps_readline", "ps_history", "ps_fzf_aliases", "pnpm_shortcuts", "editor_exts", "windows_dev_prefs"],
+    "desc": "AI 智能体与多模态创作者（AI 工作台全家桶 + FFmpeg/yt-dlp + 全部 8 个全局 AI Skills）"
+  },
+  {
+    "id": "minimal",
+    "title": "Minimal CLI",
+    "profiles": ["base"],
+    "extraIds": ["gh", "pwsh", "jq", "fzf", "fd", "bat"],
+    "personalize": ["gitignore_global", "git_aliases", "git_workflow", "ps_readline", "ps_history", "ps_fzf_aliases"],
+    "desc": "极简命令行基础环境（Git + ripgrep + 终端高频效率工具）"
+  }
+]

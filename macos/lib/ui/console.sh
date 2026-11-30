@@ -5,6 +5,15 @@ MENU_ROW_LABELS=()
 MENU_ROW_SOURCES=()
 MENU_ROW_EXTRAS=()
 MENU_ROW_CAT_IDX=()
+MENU_ROW_PRECHECKED=()
+
+SINGLE_ROW_IDS=()
+SINGLE_ROW_TITLES=()
+SINGLE_ROW_DESCS=()
+
+WIZARD_PRESELECT_INDICES=()
+WIZARD_PRESELECT_P13N=''
+WIZARD_ROLE_ACTIVE=false
 
 ui_reset_menu_rows() {
   MENU_ROW_TYPES=()
@@ -12,6 +21,7 @@ ui_reset_menu_rows() {
   MENU_ROW_SOURCES=()
   MENU_ROW_EXTRAS=()
   MENU_ROW_CAT_IDX=()
+  MENU_ROW_PRECHECKED=()
 }
 
 ui_add_menu_row() {
@@ -20,6 +30,27 @@ ui_add_menu_row() {
   MENU_ROW_SOURCES+=("$3")
   MENU_ROW_EXTRAS+=("$4")
   MENU_ROW_CAT_IDX+=("$5")
+  MENU_ROW_PRECHECKED+=("${6:-0}")
+}
+
+ui_is_item_preselected() {
+  local target=$1 idx
+  if ((${#WIZARD_PRESELECT_INDICES[@]} == 0)); then return 1; fi
+  for idx in "${WIZARD_PRESELECT_INDICES[@]}"; do
+    if ((idx == target)); then return 0; fi
+  done
+  return 1
+}
+
+ui_is_config_preselected() {
+  local c_idx=$1 key=${CFG_KEYS[$1]}
+  if [[ -n $WIZARD_PRESELECT_P13N ]] && service_config_key_selected "$key" "$WIZARD_PRESELECT_P13N"; then
+    return 0
+  fi
+  if $WIZARD_ROLE_ACTIVE && [[ ${CFG_INTERACTIVE_ONLY[c_idx]} == false ]]; then
+    return 0
+  fi
+  return 1
 }
 
 ui_print_preflight() {
@@ -83,11 +114,13 @@ ui_build_auto_menu() {
       unavail_fn=${PROV_UNAVAIL_REASONS[p_idx]}
 
       if version=$(inventory_item_version "$i"); then
-        ui_add_menu_row installed "${CATALOG_NAMES[i]}" "$row_summary" "$version" "$i"
+        ui_add_menu_row installed "${CATALOG_NAMES[i]}" "$row_summary" "$version" "$i" 0
       elif ! "$avail_fn"; then
-        ui_add_menu_row unavailable "${CATALOG_NAMES[i]}" "$row_summary" "$("$unavail_fn")" "$i"
+        ui_add_menu_row unavailable "${CATALOG_NAMES[i]}" "$row_summary" "$("$unavail_fn")" "$i" 0
       else
-        ui_add_menu_row selectable "${CATALOG_NAMES[i]}" "$row_summary" '' "$i"
+        local pre=0
+        ui_is_item_preselected "$i" && pre=1
+        ui_add_menu_row selectable "${CATALOG_NAMES[i]}" "$row_summary" '' "$i" "$pre"
       fi
     done
   done
@@ -120,9 +153,11 @@ ui_build_official_menu() {
       fi
 
       if version=$(inventory_item_version "$i"); then
-        ui_add_menu_row installed "${CATALOG_NAMES[i]}" "$row_summary" "$version" "$i"
+        ui_add_menu_row installed "${CATALOG_NAMES[i]}" "$row_summary" "$version" "$i" 0
       else
-        ui_add_menu_row selectable "${CATALOG_NAMES[i]}" "$row_summary" '' "$i"
+        local pre=0
+        ui_is_item_preselected "$i" && pre=1
+        ui_add_menu_row selectable "${CATALOG_NAMES[i]}" "$row_summary" '' "$i" "$pre"
       fi
     done
   done
@@ -161,11 +196,15 @@ ui_build_config_menu() {
           ui_add_menu_row installed "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" "${state#configured:}" -1
           ;;
         missing)
-          ui_add_menu_row selectable "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" '' "${#CONFIG_ACTION_KEYS[@]}"
+          local pre=0
+          ui_is_config_preselected "$c_idx" && pre=1
+          ui_add_menu_row selectable "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" '' "${#CONFIG_ACTION_KEYS[@]}" "$pre"
           CONFIG_ACTION_KEYS+=("${CFG_KEYS[c_idx]}")
           ;;
         outdated|outdated:*)
-          ui_add_menu_row selectable "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" 'update available' "${#CONFIG_ACTION_KEYS[@]}"
+          local pre=0
+          ui_is_config_preselected "$c_idx" && pre=1
+          ui_add_menu_row selectable "${CFG_LABELS[c_idx]}" "${CFG_DESCS[c_idx]}" 'update available' "${#CONFIG_ACTION_KEYS[@]}" "$pre"
           CONFIG_ACTION_KEYS+=("${CFG_KEYS[c_idx]}")
           ;;
       esac
@@ -221,8 +260,62 @@ ui_ensure_prerequisites() {
   fi
 }
 
+ui_select_role_preset() {
+  local only_csv=$1 p13n_csv=$2
+  shift 2
+  local -a cli_profiles=("$@")
+  local r
+
+  WIZARD_PRESELECT_INDICES=()
+  WIZARD_PRESELECT_P13N=$p13n_csv
+  WIZARD_ROLE_ACTIVE=false
+
+  if [[ -n $only_csv ]] || ((${#cli_profiles[@]} > 0)); then
+    catalog_filter_indices "$only_csv" ${cli_profiles[@]+"${cli_profiles[@]}"} || return 1
+    WIZARD_PRESELECT_INDICES=(${FILTERED_INDICES[@]+"${FILTERED_INDICES[@]}"})
+    WIZARD_ROLE_ACTIVE=true
+    if [[ -z $WIZARD_PRESELECT_P13N ]] && ((${#cli_profiles[@]} > 0)); then
+      WIZARD_PRESELECT_P13N=$(role_resolve_personalize_csv "${cli_profiles[@]}")
+    fi
+    local label_list=''
+    if ((${#cli_profiles[@]} > 0)); then label_list="${cli_profiles[*]}"; fi
+    if [[ -n $only_csv ]]; then label_list="${label_list:+$label_list + }$only_csv"; fi
+    printf '\n  %sRole / profile pre-selected:%s %s%s%s %s(all items remain visible — toggle freely with Space)%s\n' \
+      "$C_CYAN" "$C_RESET" "$C_MAGENTA_BOLD" "$label_list" "$C_RESET" "$C_DIM" "$C_RESET"
+    return 0
+  fi
+
+  if ((ROLE_COUNT == 0)); then
+    return 0
+  fi
+
+  printf '\n'
+  theme_section 'Role Preset (pre-selects items; you can freely customize every stage)'
+  SINGLE_ROW_IDS=('custom')
+  SINGLE_ROW_TITLES=('Custom (Manual)')
+  SINGLE_ROW_DESCS=('不预勾选，在完整软件与 AI Skills 列表中按需自由选择')
+  for ((r = 0; r < ROLE_COUNT; r++)); do
+    SINGLE_ROW_IDS+=("${ROLE_IDS[r]}")
+    SINGLE_ROW_TITLES+=("${ROLE_IDS[r]} · ${ROLE_TITLES[r]}")
+    SINGLE_ROW_DESCS+=("${ROLE_DESCS[r]}")
+  done
+
+  tui_run_single_select
+  if [[ -n $SELECTED_SINGLE_ID && $SELECTED_SINGLE_ID != custom ]]; then
+    catalog_filter_indices '' "$SELECTED_SINGLE_ID" || return 1
+    WIZARD_PRESELECT_INDICES=(${FILTERED_INDICES[@]+"${FILTERED_INDICES[@]}"})
+    WIZARD_ROLE_ACTIVE=true
+    if [[ -z $WIZARD_PRESELECT_P13N ]]; then
+      WIZARD_PRESELECT_P13N=$(role_resolve_personalize_csv "$SELECTED_SINGLE_ID")
+    fi
+  fi
+  return 0
+}
+
 ui_run_wizard() {
-  local root_dir=$1 idx git_name git_email
+  local root_dir=$1 only_csv=${2:-} p13n_csv=${3:-} upgrade_skills=${4:-false} idx git_name git_email
+  shift $(( $# >= 4 ? 4 : $# ))
+  local -a cli_profiles=("$@")
 
   [[ -t 0 ]] || {
     printf 'GENESIS: setup requires an interactive terminal\n' >&2
@@ -233,6 +326,7 @@ ui_run_wizard() {
   service_refresh_all_inventories false
   ui_print_preflight
   ui_ensure_prerequisites
+  ui_select_role_preset "$only_csv" "$p13n_csv" ${cli_profiles[@]+"${cli_profiles[@]}"} || return 1
 
   printf '\n'
   theme_section '1. Automatic installation (versions from this Mac)'
@@ -312,6 +406,16 @@ ui_run_wizard() {
     fi
   else
     SUMMARY_DOTFILES='preserved / unchanged'
+  fi
+
+  if [[ $upgrade_skills == true ]]; then
+    printf '\n'
+    theme_section 'Upgrading installed global AI Agent Skills'
+    if agent_skill_upgrade_all; then
+      SUMMARY_INSTALLED+=('Global AI Skills (upgraded)')
+    else
+      SUMMARY_FAILED+=('Global AI Skills upgrade')
+    fi
   fi
 
   ui_print_summary

@@ -91,7 +91,7 @@ Register-GenesisDefaultWindowsPlugins -ScriptRoot (Resolve-Path ./windows).Path
 
 $cat = Read-GenesisCatalog -Path ./windows/catalog/software.json
 $profiles = Get-GenesisCatalogProfiles -Catalog $cat
-if (($profiles -join ',') -ne 'base,dotnet,ai,dev,personal') { throw "Unexpected profiles: $profiles" }
+if (($profiles -join ',') -ne 'base,dotnet,ai,ai-skills,dev,personal') { throw "Unexpected profiles: $profiles" }
 $selected = Select-GenesisCatalogItems -Catalog $cat -OnlyIds @('git,dotnet-sdk,visualstudio,dotnet-ef,copilot-cli,cursor,cursor-cli,deepseek-harness,bionic,beyond-compare,ffmpeg,yt-dlp,1password,chrome')
 if (($selected.Id -join ',') -ne 'git,dotnet-sdk,visualstudio,dotnet-ef,copilot-cli,cursor,cursor-cli,deepseek-harness,bionic,beyond-compare,ffmpeg,yt-dlp,1password,chrome') { throw 'OnlyIds selection failed' }
 if ((Resolve-GenesisInstallChannel -Item $selected[3] -AppSource 'Winget') -ne 'dotnet-tool') { throw 'Expected dotnet-tool channel' }
@@ -525,6 +525,172 @@ if ([Array]::IndexOf($ev, 'winget:install:Microsoft.DotNet.SDK.11') -ge [Array]:
 Write-Output 'Windows auto-prereq & script-provider tests passed'
 ''')
         self.assertIn("Windows auto-prereq & script-provider tests passed", out)
+
+    def test_global_agent_skills_install_untracked_upgrade_and_check(self):
+        out = self.run_ps(r'''
+$ErrorActionPreference = 'Stop'
+
+# 1. Verify root `.\install.ps1` inside local clone runs directly without downloading a release zip!
+$env:GENESIS_NO_MODIFY_PATH = '1'
+$localOut = (& ./install.ps1 -Action Plan -Only ambitious-ai | Out-String)
+if ($LASTEXITCODE -ne 0) { throw "Local install.ps1 Plan failed: $localOut" }
+if ($localOut -notlike '*Using local repository checkout*skipping release download*') {
+    throw "Expected local checkout dispatch message, got: $localOut"
+}
+
+# 2. Verify first-class npx-skill provider auto-expands `node` + `ffmpeg` prerequisites, installs skills,
+#    detects short SHA on Check, and supports `-UpgradeSkills`!
+. ./windows/lib/Registry.ps1
+. ./windows/lib/Domain.ps1
+. ./windows/lib/UseCases.ps1
+. ./windows/lib/Adapters.ps1
+. ./windows/lib/Personalization.ps1
+. ./windows/lib/ConsoleUI.ps1
+
+Reset-GenesisRegistries
+Register-GenesisConsolePresenter
+Register-GenesisDefaultWindowsPlugins -ScriptRoot (Resolve-Path ./windows).Path
+Register-GenesisPersonalizationPlugins -ScriptRoot (Resolve-Path ./windows).Path
+
+$catalog = Read-GenesisCatalog -Path ./windows/catalog/software.json
+$roles = Read-GenesisRoles -Path ./windows/catalog/roles.json
+
+$events = [Collections.Generic.List[string]]::new()
+$wingetPkgs = @{ 'Git.Git' = '2.47.1' }
+$npxReady = $false
+$ffmpegReady = $false
+
+function Find-WinGetCommand {
+    return {
+        param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Args)
+        $verb = $Args[0]
+        if ($verb -eq 'source') { $global:LASTEXITCODE = 0; return }
+        if ($verb -eq 'export') {
+            $outPath = $Args[[Array]::IndexOf($Args, '--output') + 1]
+            $pkgs = @(foreach ($k in $wingetPkgs.Keys) { @{ PackageIdentifier = $k; Version = $wingetPkgs[$k] } })
+            (@{ Sources = @(@{ Packages = $pkgs }) } | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $outPath -Encoding UTF8
+            $global:LASTEXITCODE = 0
+            return
+        }
+        if ($verb -eq 'install') {
+            $id = $Args[[Array]::IndexOf($Args, '--id') + 1]
+            $events.Add("winget:$id")
+            $wingetPkgs[$id] = '1.0.0'
+            if ($id -eq 'OpenJS.NodeJS') { $script:npxReady = $true }
+            if ($id -eq 'Gyan.FFmpeg') { $script:ffmpegReady = $true }
+            $global:LASTEXITCODE = 0
+            return
+        }
+    }
+}
+
+function Get-CommandToolVersion {
+    param([Parameter(Mandatory)][string]$CommandName)
+    if ($CommandName -eq 'ffmpeg') {
+        if ($script:ffmpegReady) { return '8.0' }
+        return $null
+    }
+    return $null
+}
+
+function Find-WindowsNpxCli {
+    if (-not $script:npxReady) { return $null }
+    return {
+        param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Args)
+        $events.Add("npx:$($Args -join ' ')")
+        $global:LASTEXITCODE = 0
+        if ($Args.Count -ge 3 -and $Args[1] -eq 'skills' -and $Args[2] -eq 'add') {
+            $repo = $Args[3]
+            $sIdx = [Array]::IndexOf($Args, '-s')
+            $skill = $Args[$sIdx + 1]
+            $skillDir = Join-Path (Join-Path (Join-Path $HOME '.agents') 'skills') $skill
+            [void][IO.Directory]::CreateDirectory($skillDir)
+            Set-Content -LiteralPath (Join-Path $skillDir 'SKILL.md') -Value "---`nname: $skill`n---" -Encoding UTF8
+            $lockPath = Join-Path (Join-Path $HOME '.agents') '.skill-lock.json'
+            $lockObj = if (Test-Path -LiteralPath $lockPath -PathType Leaf) {
+                ConvertFrom-Json -InputObject ([string](Get-Content -LiteralPath $lockPath -Raw -Encoding UTF8))
+            } else {
+                [pscustomobject]@{ version = 3; skills = [pscustomobject]@{} }
+            }
+            $lockObj.skills | Add-Member -NotePropertyName $skill -NotePropertyValue ([pscustomobject]@{ source = $repo; sourceType = 'github'; commit = 'a579e350000' }) -Force
+            ($lockObj | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $lockPath -Encoding UTF8
+        }
+    }
+}
+
+$selectedSkills = Select-GenesisCatalogItems -Catalog $catalog -OnlyIds @('ffmpeg-skill', 'ambitious-ai') -Roles $roles
+$okInstall = Invoke-GenesisCliRun -Action Install -Items $selectedSkills -Catalog $catalog -ScriptRoot (Resolve-Path ./windows).Path
+if (-not $okInstall) { throw 'Expected skill install with auto-prerequisites to succeed' }
+$ev = $events.ToArray()
+if ($ev -notcontains 'winget:OpenJS.NodeJS') { throw "Missing auto-added Node.js: $($ev -join ' | ')" }
+if ($ev -notcontains 'winget:Gyan.FFmpeg') { throw "Missing auto-added FFmpeg: $($ev -join ' | ')" }
+if ($ev -notcontains 'npx:--yes skills add AGIBuild/ambitious-ai -g -s ambitious-ai -a codex cursor github-copilot -y') {
+    throw "Missing ambitious-ai install: $($ev -join ' | ')"
+}
+if ([Array]::IndexOf($ev, 'winget:OpenJS.NodeJS') -ge [Array]::IndexOf($ev, 'npx:--yes skills add AGIBuild/ambitious-ai -g -s ambitious-ai -a codex cursor github-copilot -y')) {
+    throw "Expected Node.js to install before npx skills: $($ev -join ' | ')"
+}
+
+$okCheck = Invoke-GenesisCliRun -Action Check -Items $selectedSkills -Catalog $catalog -ScriptRoot (Resolve-Path ./windows).Path
+if (-not $okCheck) { throw 'Expected Check to pass for tracked skills' }
+
+# 3. Untracked skill on disk fails Check, and -UpgradeSkills re-tracks + runs `skills update -g -y`!
+$lockPath = Join-Path (Join-Path $HOME '.agents') '.skill-lock.json'
+$lockObj = ConvertFrom-Json -InputObject ([string](Get-Content -LiteralPath $lockPath -Raw -Encoding UTF8))
+$lockObj.skills.PSObject.Properties.Remove('ambitious-ai')
+($lockObj | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $lockPath -Encoding UTF8
+$events.Clear()
+
+$ambitiousOnly = Select-GenesisCatalogItems -Catalog $catalog -OnlyIds @('ambitious-ai')
+if (Invoke-GenesisCliRun -Action Check -Items $ambitiousOnly -Catalog $catalog -ScriptRoot (Resolve-Path ./windows).Path) {
+    throw 'Expected Check to fail when ambitious-ai is untracked'
+}
+if (-not (Invoke-GenesisCliRun -Action Install -Items $ambitiousOnly -Catalog $catalog -ScriptRoot (Resolve-Path ./windows).Path -UpgradeSkills $true)) {
+    throw 'Expected Install -UpgradeSkills to succeed'
+}
+if ($events.Count -ne 2 -or
+    $events[0] -ne 'npx:--yes skills add AGIBuild/ambitious-ai -g -s ambitious-ai -a codex cursor github-copilot -y' -or
+    $events[1] -ne 'npx:--yes skills update -g -y') {
+    throw "Unexpected upgrade events: $($events -join ' | ')"
+}
+
+# 4. Role preset resolution + Interactive TUI pre-selection with user override:
+#    Slice a compact catalog (`git` installed, `ripgrep`, `jq`, `ambitious-ai` uninstalled).
+#    `minimal` role pre-selects `ripgrep` & `jq`, while `ambitious-ai` starts unchecked.
+#    User unchecks `ripgrep` (SPACE on index 0), moves DOWN to `ambitious-ai` (index 1 -> 2 is jq, wait: order in catalog is base -> ai-skills -> dev,
+#    so selectable order is: [0]=ripgrep (prechecked), [1]=ambitious-ai (unchecked, wait already installed above so remove it first!), [2]=jq (prechecked))!
+Remove-Item -LiteralPath (Join-Path $HOME '.agents') -Recurse -Force -ErrorAction SilentlyContinue
+$events.Clear()
+$miniCatalog = @($catalog | Where-Object { $_.Id -in @('git', 'ripgrep', 'ambitious-ai', 'jq') })
+$PROFILE = [pscustomobject]@{ CurrentUserAllHosts = Join-Path $HOME 'Profile.ps1' }
+$keys = [Collections.Generic.Queue[string]]::new()
+$answers = [Collections.Generic.Queue[string]]::new()
+function Read-GenesisKeyPress {
+    if ($keys.Count -eq 0) { throw 'No key queued' }
+    return $keys.Dequeue()
+}
+function Read-Host {
+    param($Prompt)
+    if ($answers.Count -eq 0) { return '' }
+    return $answers.Dequeue()
+}
+function Find-WindowsVSCodeCli { return $null }
+function Find-WindowsCursorCli { return $null }
+# Selectable in Stage 1: [0]=ripgrep (minimal -> prechecked), [1]=ambitious-ai (unchecked), [2]=jq (minimal -> prechecked)
+# User presses SPACE (unchecks ripgrep), DOWN, SPACE (checks ambitious-ai!), ENTER -> installs ambitious-ai + jq (NOT ripgrep!), then QUIT!
+foreach ($k in @('SPACE', 'DOWN', 'SPACE', 'ENTER', 'QUIT')) { $keys.Enqueue($k) }
+$answers.Enqueue('y')
+$wizOk = Invoke-GenesisSetupWizard -Catalog $miniCatalog -ScriptRoot (Resolve-Path ./windows).Path -Roles $roles -PreselectProfiles @('minimal')
+if (-not $wizOk) { throw 'Role pre-selected wizard failed' }
+$wizEv = $events.ToArray()
+if ($wizEv -contains 'winget:BurntSushi.ripgrep.MSVC') { throw "ripgrep should have been unchecked by user: $($wizEv -join ' | ')" }
+if ($wizEv -notcontains 'winget:jqlang.jq') { throw "jq from minimal role should have remained selected: $($wizEv -join ' | ')" }
+if ($wizEv -notcontains 'npx:--yes skills add AGIBuild/ambitious-ai -g -s ambitious-ai -a codex cursor github-copilot -y') {
+    throw "ambitious-ai toggled on by user should have installed: $($wizEv -join ' | ')"
+}
+Write-Output 'Windows global agent skills & role preset tests passed'
+''')
+        self.assertIn("Windows global agent skills & role preset tests passed", out)
 
 
 if __name__ == "__main__":

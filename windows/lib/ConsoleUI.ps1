@@ -352,6 +352,7 @@ function Invoke-GenesisCheckboxMenu {
     $rowCount = $Rows.Count
     $selectableIndices = [Collections.Generic.List[int]]::new()
     $selectableGroups = [Collections.Generic.List[string]]::new()
+    $initialChecked = [Collections.Generic.List[bool]]::new()
     $rowToSel = New-Object int[] $rowCount
     $col1Target = 26
     $col2Target = 28
@@ -374,6 +375,7 @@ function Invoke-GenesisCheckboxMenu {
                 $rowToSel[$i] = $selectableIndices.Count
                 $selectableIndices.Add($i)
                 $selectableGroups.Add($curGrp)
+                $initialChecked.Add([bool]($Rows[$i].PSObject.Properties['Preselected'] -and $Rows[$i].Preselected))
                 if ($Rows[$i].Extra) { [string]$Rows[$i].Extra } else { 'not installed' }
             }
         }
@@ -382,7 +384,7 @@ function Invoke-GenesisCheckboxMenu {
     }
 
     $selCount = $selectableIndices.Count
-    $checked = New-Object bool[] $selCount
+    $checked = $initialChecked.ToArray()
     $cursor = 0
     $scrollTop = 0
     $linesDrawn = 0
@@ -563,10 +565,85 @@ function Invoke-GenesisCheckboxMenu {
     }
 }
 
+function Invoke-GenesisSingleSelectMenu {
+    param(
+        [Parameter(Mandatory)][object[]]$Options,
+        [Parameter(Mandatory)]$Theme
+    )
+
+    $esc = [char]27
+    $count = $Options.Count
+    if ($count -eq 0) { return [pscustomobject]@{ Action = 'confirm'; SelectedId = 'custom' } }
+
+    $col1Target = 20
+    foreach ($opt in $Options) {
+        $w = (Get-GenesisDisplayWidth $opt.Title) + 2
+        if ($w -gt $col1Target) { $col1Target = [Math]::Min(32, $w) }
+    }
+
+    $cursor = 0
+    $linesDrawn = 0
+
+    $drawSingle = {
+        if ($linesDrawn -gt 0) {
+            [Console]::Write("$esc[$($linesDrawn)A`r")
+        }
+        $linesDrawn = 0
+
+        for ($i = 0; $i -lt $count; $i++) {
+            $opt = $Options[$i]
+            [Console]::Write("$esc[2K")
+            $pad = ' ' * ([Math]::Max(1, $col1Target - (Get-GenesisDisplayWidth $opt.Title)))
+            $descCol = if ($opt.Desc) { " $($Theme.Dim)— $($opt.Desc)$($Theme.Reset)" } else { '' }
+            $pointer = if ($i -eq $cursor) { "$($Theme.CyanBold)❯$($Theme.Reset)" } else { ' ' }
+            $radio = if ($i -eq $cursor) { "$($Theme.MagentaBold)(●)$($Theme.Reset)" } else { '( )' }
+            $nameColor = if ($i -eq $cursor) { $Theme.CyanBold } else { $Theme.Bold }
+            [Console]::WriteLine("  $pointer $radio $nameColor$($opt.Title)$($Theme.Reset)$pad$descCol")
+            $linesDrawn++
+        }
+
+        [Console]::Write("$esc[2K")
+        [Console]::WriteLine("  $($Theme.CyanBold)Role preset: $($Options[$cursor].Id)$($Theme.Reset) $($Theme.Dim)(↑/↓ move · Enter select · q quit)$($Theme.Reset)")
+        $linesDrawn++
+    }
+
+    [Console]::Write("$esc[?25l$esc[?7l")
+    try {
+        & $drawSingle
+        while ($true) {
+            $key = Read-GenesisKeyPress
+            switch ($key) {
+                'UP' {
+                    $cursor = ($cursor - 1 + $count) % $count
+                    & $drawSingle
+                }
+                'DOWN' {
+                    $cursor = ($cursor + 1) % $count
+                    & $drawSingle
+                }
+                { $_ -in @('SPACE', 'ENTER') } {
+                    return [pscustomobject]@{ Action = 'confirm'; SelectedId = [string]$Options[$cursor].Id }
+                }
+                'QUIT' {
+                    Write-Host 'Setup stopped.'
+                    return [pscustomobject]@{ Action = 'quit'; SelectedId = '' }
+                }
+            }
+        }
+    } finally {
+        [Console]::Write("$esc[?7h$esc[?25h")
+    }
+}
+
 function Invoke-GenesisSetupWizard {
     param(
         [Parameter(Mandatory)][object[]]$Catalog,
-        [Parameter(Mandatory)][string]$ScriptRoot
+        [Parameter(Mandatory)][string]$ScriptRoot,
+        [AllowEmptyCollection()][object[]]$Roles = @(),
+        [AllowEmptyCollection()][string[]]$PreselectProfiles = @(),
+        [AllowEmptyCollection()][string[]]$PreselectOnly = @(),
+        [AllowEmptyCollection()][string[]]$PreselectPersonalize = @(),
+        [bool]$UpgradeSkills = $false
     )
 
     if ($Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected) {
@@ -610,23 +687,83 @@ function Invoke-GenesisSetupWizard {
 
     $statusById = Get-GenesisInventorySnapshot -Items $Catalog -WinGetSource $winget -DotNetSource $dotnet
 
-    Write-Host "`n$($theme.BlueBold)==> 1. Automatic installation (WinGet & .NET Global Tools)$($theme.Reset)"
+    $preselectedIds = @{}
+    $preselectedP13nKeys = [Collections.Generic.List[string]]::new()
+    $preselectAllP13n = $false
+    $roleActive = $false
+
+    foreach ($rawKey in $PreselectPersonalize) {
+        foreach ($part in ($rawKey -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })) {
+            if ($part -eq 'all') { $preselectAllP13n = $true }
+            elseif (-not $preselectedP13nKeys.Contains($part)) { $preselectedP13nKeys.Add($part) }
+        }
+    }
+
+    if ($PreselectProfiles.Count -gt 0 -or $PreselectOnly.Count -gt 0) {
+        $preItems = if ($PreselectProfiles.Count -gt 0) {
+            Select-GenesisCatalogItems -Catalog $Catalog -Profiles $PreselectProfiles -OnlyIds $PreselectOnly -Roles $Roles
+        } else {
+            Select-GenesisCatalogItems -Catalog $Catalog -OnlyIds $PreselectOnly -Roles $Roles
+        }
+        foreach ($pi in $preItems) { $preselectedIds[$pi.Id] = $true }
+        $roleActive = $true
+        if (-not $preselectAllP13n -and $preselectedP13nKeys.Count -eq 0 -and $PreselectProfiles.Count -gt 0) {
+            foreach ($rk in (Resolve-GenesisRolePersonalizeKeys -Roles $Roles -SelectedNames $PreselectProfiles)) {
+                if ($rk -eq 'all') { $preselectAllP13n = $true }
+                elseif (-not $preselectedP13nKeys.Contains($rk)) { $preselectedP13nKeys.Add($rk) }
+            }
+        }
+        $labelParts = @()
+        if ($PreselectProfiles.Count -gt 0) { $labelParts += ($PreselectProfiles -join ',') }
+        if ($PreselectOnly.Count -gt 0) { $labelParts += ($PreselectOnly -join ',') }
+        Write-Host "`n  $($theme.Cyan)Role / profile pre-selected:$($theme.Reset) $($theme.MagentaBold)$($labelParts -join ' + ')$($theme.Reset) $($theme.Dim)(all items remain visible — toggle freely with Space)$($theme.Reset)"
+    } elseif ($Roles.Count -gt 0) {
+        Write-Host "`n$($theme.BlueBold)==> Role Preset (pre-selects items; you can freely customize every stage)$($theme.Reset)"
+        $roleOptions = [Collections.Generic.List[object]]::new()
+        $roleOptions.Add([pscustomobject]@{
+            Id    = 'custom'
+            Title = 'Custom (Manual)'
+            Desc  = '不预勾选，在完整软件与 AI Skills 列表中按需自由选择'
+        })
+        foreach ($r in $Roles) {
+            $roleOptions.Add([pscustomobject]@{
+                Id    = $r.Id
+                Title = "$($r.Id) · $($r.Title)"
+                Desc  = $r.Desc
+            })
+        }
+        $roleChoice = Invoke-GenesisSingleSelectMenu -Options $roleOptions.ToArray() -Theme $theme
+        if ($roleChoice.Action -eq 'quit') { return $true }
+        if ($roleChoice.SelectedId -and $roleChoice.SelectedId -ne 'custom') {
+            $preItems = Select-GenesisCatalogItems -Catalog $Catalog -Profiles @($roleChoice.SelectedId) -Roles $Roles
+            foreach ($pi in $preItems) { $preselectedIds[$pi.Id] = $true }
+            $roleActive = $true
+            if (-not $preselectAllP13n -and $preselectedP13nKeys.Count -eq 0) {
+                foreach ($rk in (Resolve-GenesisRolePersonalizeKeys -Roles $Roles -SelectedNames @($roleChoice.SelectedId))) {
+                    if ($rk -eq 'all') { $preselectAllP13n = $true }
+                    elseif (-not $preselectedP13nKeys.Contains($rk)) { $preselectedP13nKeys.Add($rk) }
+                }
+            }
+        }
+    }
+
+    Write-Host "`n$($theme.BlueBold)==> 1. Automatic installation (WinGet, .NET Global Tools & AI Skills)$($theme.Reset)"
     $autoRows = [Collections.Generic.List[object]]::new()
     foreach ($profileName in $profileNames) {
         $group = @($Catalog | Where-Object { $_.Profile -eq $profileName -and $_.HasAuto })
         if ($group.Count -eq 0) { continue }
-        $autoRows.Add([pscustomobject]@{ Type = 'group'; Label = $profileName; Source = ''; Extra = ''; Item = $null })
+        $autoRows.Add([pscustomobject]@{ Type = 'group'; Label = $profileName; Source = ''; Extra = ''; Item = $null; Preselected = $false })
         foreach ($item in $group) {
             $ver = $statusById[$item.Id]
             $prov = $providersByName[$item.AutoProvider]
             $tag = & $prov.FormatMenuTag $item.AutoSpec
             $srcLabel = if ($item.Desc) { "$($item.Desc) [$tag]" } else { $tag }
             if ($ver) {
-                $autoRows.Add([pscustomobject]@{ Type = 'installed'; Label = $item.Name; Source = $srcLabel; Extra = $ver; Item = $item })
+                $autoRows.Add([pscustomobject]@{ Type = 'installed'; Label = $item.Name; Source = $srcLabel; Extra = $ver; Item = $item; Preselected = $false })
             } elseif (-not (& $prov.TestAvailable)) {
-                $autoRows.Add([pscustomobject]@{ Type = 'unavailable'; Label = $item.Name; Source = $srcLabel; Extra = $prov.UnavailableReason; Item = $item })
+                $autoRows.Add([pscustomobject]@{ Type = 'unavailable'; Label = $item.Name; Source = $srcLabel; Extra = $prov.UnavailableReason; Item = $item; Preselected = $false })
             } else {
-                $autoRows.Add([pscustomobject]@{ Type = 'selectable'; Label = $item.Name; Source = $srcLabel; Extra = ''; Item = $item })
+                $autoRows.Add([pscustomobject]@{ Type = 'selectable'; Label = $item.Name; Source = $srcLabel; Extra = ''; Item = $item; Preselected = [bool]$preselectedIds.ContainsKey($item.Id) })
             }
         }
     }
@@ -664,9 +801,9 @@ function Invoke-GenesisSetupWizard {
             $method = if ($item.InstallerUrl) { '官方安装包' } else { '官方下载页' }
             $offLabel = if ($item.Desc) { "$($item.Desc) [$method]" } else { $method }
             if ($ver) {
-                $officialRows.Add([pscustomobject]@{ Type = 'installed'; Label = $item.Name; Source = $offLabel; Extra = $ver; Item = $item })
+                $officialRows.Add([pscustomobject]@{ Type = 'installed'; Label = $item.Name; Source = $offLabel; Extra = $ver; Item = $item; Preselected = $false })
             } else {
-                $officialRows.Add([pscustomobject]@{ Type = 'selectable'; Label = $item.Name; Source = $offLabel; Extra = ''; Item = $item })
+                $officialRows.Add([pscustomobject]@{ Type = 'selectable'; Label = $item.Name; Source = $offLabel; Extra = ''; Item = $item; Preselected = [bool]$preselectedIds.ContainsKey($item.Id) })
             }
         }
     }
@@ -694,18 +831,23 @@ function Invoke-GenesisSetupWizard {
         $configRows.Add([pscustomobject]@{ Type = 'group'; Label = $grp; Source = ''; Extra = ''; Item = $null })
         foreach ($cfg in @($allConfigs | Where-Object { $_.Group -eq $grp })) {
             $state = [string](& $cfg.GetState)
+            $cfgPre = ($cfg.Key -ne 'git_identity') -and (
+                $preselectAllP13n -or
+                $preselectedP13nKeys.Contains($cfg.Key) -or
+                ($roleActive -and -not $cfg.InteractiveOnly)
+            )
             if ($state.StartsWith('unavailable:')) {
-                $configRows.Add([pscustomobject]@{ Type = 'unavailable'; Label = $cfg.Label; Source = $cfg.Description; Extra = $state.Substring(12); Item = $cfg })
+                $configRows.Add([pscustomobject]@{ Type = 'unavailable'; Label = $cfg.Label; Source = $cfg.Description; Extra = $state.Substring(12); Item = $cfg; Preselected = $false })
             } elseif ($state -eq 'template') {
-                $configRows.Add([pscustomobject]@{ Type = 'installed'; Label = $cfg.Label; Source = $cfg.Description; Extra = 'GENESIS template'; Item = $cfg })
+                $configRows.Add([pscustomobject]@{ Type = 'installed'; Label = $cfg.Label; Source = $cfg.Description; Extra = 'GENESIS template'; Item = $cfg; Preselected = $false })
             } elseif ($state -eq 'preserved') {
-                $configRows.Add([pscustomobject]@{ Type = 'installed'; Label = $cfg.Label; Source = $cfg.Description; Extra = 'existing file preserved'; Item = $cfg })
+                $configRows.Add([pscustomobject]@{ Type = 'installed'; Label = $cfg.Label; Source = $cfg.Description; Extra = 'existing file preserved'; Item = $cfg; Preselected = $false })
             } elseif ($state.StartsWith('configured:')) {
-                $configRows.Add([pscustomobject]@{ Type = 'installed'; Label = $cfg.Label; Source = $cfg.Description; Extra = $state.Substring(11); Item = $cfg })
+                $configRows.Add([pscustomobject]@{ Type = 'installed'; Label = $cfg.Label; Source = $cfg.Description; Extra = $state.Substring(11); Item = $cfg; Preselected = $false })
             } elseif ($state -eq 'outdated' -or $state.StartsWith('outdated:')) {
-                $configRows.Add([pscustomobject]@{ Type = 'selectable'; Label = $cfg.Label; Source = $cfg.Description; Extra = 'update available'; Item = $cfg })
+                $configRows.Add([pscustomobject]@{ Type = 'selectable'; Label = $cfg.Label; Source = $cfg.Description; Extra = 'update available'; Item = $cfg; Preselected = [bool]$cfgPre })
             } else {
-                $configRows.Add([pscustomobject]@{ Type = 'selectable'; Label = $cfg.Label; Source = $cfg.Description; Extra = ''; Item = $cfg })
+                $configRows.Add([pscustomobject]@{ Type = 'selectable'; Label = $cfg.Label; Source = $cfg.Description; Extra = ''; Item = $cfg; Preselected = [bool]$cfgPre })
             }
         }
     }
@@ -745,6 +887,19 @@ function Invoke-GenesisSetupWizard {
         }
     } else {
         $summary.Profile = 'preserved / unchanged'
+    }
+
+    if ($UpgradeSkills) {
+        Write-Host "`n$($theme.BlueBold)==> Upgrading installed global AI Agent Skills$($theme.Reset)"
+        try {
+            if (Update-AllGlobalAgentSkills) {
+                $summary.Installed.Add('Global AI Skills (upgraded)')
+            } else {
+                $summary.Failed.Add('Global AI Skills upgrade')
+            }
+        } catch {
+            $summary.Failed.Add("Global AI Skills upgrade ($($_.Exception.Message))")
+        }
     }
 
     Write-Host "`n$($theme.BlueBold)============================================================$($theme.Reset)"

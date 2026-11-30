@@ -10,11 +10,11 @@
 
 各平台通过独立的声明式清单文件管理所有软件包与扩展，不写死具体版本号：
 
-| 平台 | 软件清单 | 编辑器扩展清单 |
-| :--- | :--- | :--- |
-| **Linux** | [linux/catalog/software.list](../../linux/catalog/software.list) | *（无 — 面向 CLI 与开发板场景）* |
-| **macOS** | [macos/catalog/software.list](../../macos/catalog/software.list) | [macos/catalog/editor-extensions.list](../../macos/catalog/editor-extensions.list) |
-| **Windows** | [windows/catalog/software.json](../../windows/catalog/software.json) | [windows/catalog/editor-extensions.json](../../windows/catalog/editor-extensions.json) |
+| 平台 | 软件与 AI Skills 清单 | 角色预设清单 | 编辑器扩展清单 |
+| :--- | :--- | :--- | :--- |
+| **Linux** | [linux/catalog/software.list](../../linux/catalog/software.list) | [linux/catalog/roles.list](../../linux/catalog/roles.list) | *（无 — 面向 CLI 与开发板场景）* |
+| **macOS** | [macos/catalog/software.list](../../macos/catalog/software.list) | [macos/catalog/roles.list](../../macos/catalog/roles.list) | [macos/catalog/editor-extensions.list](../../macos/catalog/editor-extensions.list) |
+| **Windows** | [windows/catalog/software.json](../../windows/catalog/software.json) | [windows/catalog/roles.json](../../windows/catalog/roles.json) | [windows/catalog/editor-extensions.json](../../windows/catalog/editor-extensions.json) |
 
 ---
 
@@ -30,10 +30,10 @@ id | name | profile | auto_source | detect | official_installer | official_page 
 
 - 留空的可选列（`auto_source`、`official_installer`、`official_page`）统一填写 `-`。
 - **`auto_source` 支持的安装前缀**：
-  - **macOS**：`brew:<formula>`、`cask:<token>`、`dotnet-tool:<pkg>`、`git:<https_url>`、`-`
-  - **Linux**：`apt:<pkg>`、`gh-release:<owner>/<repo>:<bin>`、`git:<https_url>`、`-`
+  - **macOS**：`brew:<formula>`、`cask:<token>`、`dotnet-tool:<pkg>`、`npx-skill:<owner>/<repo>#<skill>`、`git:<https_url>`、`-`
+  - **Linux**：`apt:<pkg>`、`gh-release:<owner>/<repo>:<bin>`、`script:<https_url>`、`git:<https_url>`、`-`
 - **`detect` 支持的本机检测前缀**：
-  - **macOS**：`formula:<formula>`、`cask:<token>`、`cmd:<bin>`、`app:<Bundle.app>`、`font:<Prefix>`、`dotnet-sdk:any`、`dotnet-tool:<pkg>`、`omz:<dir>`
+  - **macOS**：`formula:<formula>`、`cask:<token>`、`cmd:<bin>`、`app:<Bundle.app>`、`font:<Prefix>`、`dotnet-sdk:any`、`dotnet-tool:<pkg>`、`npx-skill:<owner>/<repo>#<skill>`、`omz:<dir>`
   - **Linux**：`dpkg:<pkg>`、`cmd:<bin>`、`omz:<dir>`
 
 ### 2.2 JSON 清单格式（Windows）
@@ -47,6 +47,7 @@ id | name | profile | auto_source | detect | official_installer | official_page 
 | `profile` | 是 | 所属分组（`base`、`dotnet`、`ai`、`dev`、`personal`） |
 | `winget` | 否 | WinGet 包 ID；末尾支持 `.*` 通配自动匹配最新正式大版本 |
 | `dotnetTool` | 否 | 通过 `dotnet tool install -g` 安装的 NuGet 工具包名 |
+| `npxSkill` | 否 | 通过 `npx skills` 安装到 `~/.agents/skills/` 的全局 AI Skill 规范（`<owner>/<repo>#<skill>`） |
 | `detectName` | 否 | 匹配已安装 Windows / WinGet 软件名称的正则表达式 |
 | `detectCmd` | 否 | 检查 `PATH` 中是否存在的可执行命令名 |
 | `detectFont` | 否 | 匹配用户或系统字体目录的通配符模式 |
@@ -65,6 +66,19 @@ id | name | profile | auto_source | detect | official_installer | official_page 
   { "id": "editorconfig.editorconfig", "editors": "all", "desc": "EditorConfig 跨编辑器代码格式规范支持" }
   ```
   当 `editors` 为 `all` 时同时为本机已安装的 VS Code 与 Cursor 安装；设为 `vscode` 时仅安装到 VS Code（如 `ms-dotnettools.csdevkit`）。
+
+### 2.4 角色预设清单格式（`roles.list` / `roles.json`）
+
+角色预设将多个分类、额外软件/Skill ID 与推荐个性化配置组合在一起；在交互模式（`setup`）下仅做初始预勾选，完整保留用户逐项自由选择权：
+
+- **macOS 与 Linux**（[macos/catalog/roles.list](../../macos/catalog/roles.list)、[linux/catalog/roles.list](../../linux/catalog/roles.list)）：
+  ```text
+  role_id | title | profiles | extra_ids | personalize_keys | description
+  ```
+- **Windows**（[windows/catalog/roles.json](../../windows/catalog/roles.json)）：
+  ```json
+  { "id": "fullstack", "title": "Full-Stack Developer", "profiles": ["base", "dotnet", "ai", "dev"], "extraIds": ["ambitious-ai"], "personalize": ["all"], "desc": "..." }
+  ```
 
 ---
 

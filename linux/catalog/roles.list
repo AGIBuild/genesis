@@ -1,0 +1,7 @@
+# GENESIS Linux & SBC Role Presets (pre-selects items in interactive mode while keeping full user choice)
+# Columns:
+#   role_id | title | profiles | extra_ids | personalize_keys | desc
+sbc        | Embedded SBC         | base,sbc                 | -              | cli_shims,gitignore_global,git_aliases,git_workflow,bash_history,bash_fzf_aliases,tmux_config,zram_swap,avahi_mdns | 低内存单板机 / 树莓派 / 410c（基础 CLI + 硬件串口网络排障 + zram 防 OOM 与 mDNS）
+server     | Linux Server & Dev   | base,dev,runtime,shell   | openssh-server | all | Linux 服务端与容器研发（编译链 + mise/uv/gh + Docker/.NET/Node + Shell 增强）
+iot-edge   | IoT Edge Gateway     | base,sbc,runtime         | mise,uv,gh     | cli_shims,gitignore_global,git_aliases,git_workflow,bash_history,bash_fzf_aliases,tmux_config,zram_swap,avahi_mdns | 边缘智能网关（SBC 硬件外设接口 + Docker/运行时 + 局域网零配置运维）
+minimal    | Minimal CLI          | base                     | -              | cli_shims,gitignore_global,git_aliases,git_workflow,bash_history,bash_fzf_aliases,tmux_config | 极简命令行基础环境（15 款轻量 CLI 必备工具 + Bash/Git/tmux 非破坏性配置）

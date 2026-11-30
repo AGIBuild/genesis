@@ -1,0 +1,8 @@
+# GENESIS macOS Role Presets (pre-selects items in interactive mode while keeping full user choice)
+# Columns:
+#   role_id | title | profiles | extra_ids | personalize_keys | desc
+fullstack  | Full-Stack Developer | base,dotnet,ai,dev,shell | ambitious-ai,modern-web-guidance,drawio-skill,find-skills,last30days | all | 全栈研发（.NET + 前端 Node/pnpm + 容器数据库 + AI 智能体与核心研发 Skills）
+dotnet     | .NET Engineer        | base,dotnet,shell        | copilot-cli,cursor,vscode,orbstack,dbeaver,bruno,gh,iterm2,nerd-font,beyond-compare,jq,fzf,fd,bat,ambitious-ai,drawio-skill,find-skills | gitignore_global,git_aliases,git_workflow,git_bc,omz_plugins,zsh_history,zsh_fzf_aliases,dotnet_env,dotnet_dev_certs,editor_exts,macos_defaults | .NET 后端与桌面研发（.NET 全家桶 + 数据库/API/对比工具 + AI 架构 Skills）
+frontend   | Frontend & Web Dev   | base,shell               | copilot-cli,cursor,cursor-cli,mise,node,pnpm,vscode,bruno,gh,iterm2,nerd-font,jq,fzf,fd,bat,chrome,ambitious-ai,modern-web-guidance,find-skills,last30days | gitignore_global,git_aliases,git_workflow,omz_plugins,zsh_history,zsh_fzf_aliases,mise_pnpm,editor_exts,macos_defaults | 现代前端与 Web 研发（Node.js/pnpm/mise + 编辑器与浏览器 + Web 最佳实践 Skills）
+ai-creator | AI & Agent Builder   | base,ai,ai-skills,shell  | mise,node,pnpm,vscode,gh,iterm2,nerd-font,ffmpeg,yt-dlp,jq,fzf,fd,bat | gitignore_global,git_aliases,git_workflow,omz_plugins,zsh_history,zsh_fzf_aliases,mise_pnpm,editor_exts,macos_defaults | AI 智能体与多模态创作者（AI 工作台全家桶 + FFmpeg/yt-dlp + 全部 8 个全局 AI Skills）
+minimal    | Minimal CLI          | base                     | gh,jq,fzf,fd,bat | gitignore_global,git_aliases,git_workflow,zsh_history,zsh_fzf_aliases | 极简命令行基础环境（Git + ripgrep + 终端高频效率工具）

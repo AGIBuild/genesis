@@ -42,10 +42,14 @@ irm https://ghfast.top/https://raw.githubusercontent.com/AGIBuild/genesis/main/i
 
 ### 2.4 克隆仓库后本地运行
 
-如果已在本地克隆仓库，可在仓库根目录直接执行：
+如果已在本地克隆仓库，直接在仓库根目录运行 `.\install.ps1` 即可（自动识别本地仓库，跳过下载 `genesis-windows.zip`，直接调用本地脚本）：
 
 ```powershell
-.\windows\Setup.ps1 -Action Setup
+# 启动带角色预设选择的交互式向导
+.\install.ps1
+
+# 指定角色预勾选进入交互模式（仍可在完整列表中自由增删每一项）
+.\install.ps1 -Profile FullStack
 ```
 
 ### 2.5 安装脚本环境变量
@@ -59,8 +63,9 @@ irm https://ghfast.top/https://raw.githubusercontent.com/AGIBuild/genesis/main/i
 | `GENESIS_SKIP_RUN` | `0` | 设为 `1` 时仅完成安装，不立即启动向导 |
 | `GENESIS_NO_MODIFY_PATH` | `0` | 设为 `1` 时不自动写入用户环境变量 `PATH` |
 
-交互向导分三步引导完成装机：
-1. **自动安装软件**：展示内置分组（`base`、`dotnet`、`ai`、`dev`、`personal`）及本机已装版本号；使用 `↑`/`↓` 移动、`Space` 单选、`g` 整组切换、`a` 全选、`Enter` 开始安装，并在实时看板中刷新状态。
+交互向导分角色预选与三阶段引导完成装机：
+0. **角色预设选择（Role Preset）**：选择 `fullstack`、`dotnet`、`frontend`、`ai-creator`、`minimal` 或 `custom`（或命令行传入 `-Profile`），自动预勾选推荐项并保留完全的手动调整权。
+1. **自动安装软件与 AI Skills**：展示内置分类（`base`、`dotnet`、`ai`、`ai-skills`、`dev`、`personal`）及本机已装版本/追踪状态；使用 `↑`/`↓` 移动、`Space` 单选、`g` 整组切换、`a` 全选、`Enter` 开始安装。
 2. **官方下载兜底**：对尚未安装的应用，可按需勾选打开官方安装包或官方下载页。
 3. **工具配置与系统个性化**：按需启用 PowerShell Profile、`PSReadLine` 预测补全与历史隐私过滤、Git 别名与工作流、`.NET` 环境与开发证书、VS Code / Cursor 扩展及 Windows 开发者系统偏好。本机已有配置文件一律保留不覆盖。
 
@@ -68,46 +73,56 @@ irm https://ghfast.top/https://raw.githubusercontent.com/AGIBuild/genesis/main/i
 
 ## 3. 命令行参数参考
 
-通过 `install.ps1` 安装后可在任意终端直接调用 `genesis`（克隆仓库本地运行则使用 `.\windows\Setup.ps1`）：
+在仓库根目录统一调用 `.\install.ps1`（安装后也可在任意终端直接调用 `genesis`）：
 
 ```powershell
-# 启动交互式向导
-genesis -Action Setup
+# 启动交互式向导（支持传入角色做初始预勾选）
+.\install.ps1
+.\install.ps1 -Profile FullStack
 
-# 只读预览缺失软件与个性化项状态
-.\windows\Setup.ps1 -Action Plan -Profile DotNet,AI,Dev -Personalize all
+# 只读预览缺失软件、AI Skills 与个性化项状态
+.\install.ps1 -Action Plan -Profile FullStack -Personalize all
 
-# 按分组或软件 ID 安装
-.\windows\Setup.ps1 -Action Install -Profile DotNet,Dev
-.\windows\Setup.ps1 -Action Install -Only dotnet-sdk,dotnet-ef,node,pnpm -ConfigureShell
-
-# 定向执行个性化配置项
-.\windows\Setup.ps1 -Action Install -Only git -Personalize git_aliases,git_workflow,git_bc,gitignore_global,ps_readline
+# 按角色/分类或指定软件 & AI Skill ID 安装
+.\install.ps1 -Action Install -Profile ai-creator
+.\install.ps1 -Action Install -Only ambitious-ai,ffmpeg-skill -UpgradeSkills
 
 # 装机验收检查
-.\windows\Setup.ps1 -Action Check -Profile DotNet,Dev -ConfigureShell
+.\install.ps1 -Action Check -Profile DotNet -ConfigureShell
 ```
 
 | 参数 | 说明 |
 | :--- | :--- |
-| `-Action <Setup\|Plan\|Install\|Check>` | 选择交互向导（`Setup`）或命令行模式（默认 `Plan`） |
-| `-Profile <分组,...>` | 叠加软件分组（默认始终自动包含 `base`） |
-| `-Only <id,...>` | 仅处理指定的软件 ID |
-| `-Personalize <key,...\|all>` | 执行指定的非破坏性配置项或 `all` |
+| `-Action <Setup\|Plan\|Install\|Check>` | 选择交互向导（`Setup`）或命令行模式 |
+| `-Profile <角色或分类,...>` | 指定角色预设（`fullstack`/`dotnet`/`frontend`/`ai-creator`/`minimal`）或分类（`base`/`dotnet`/`ai`/`ai-skills`/`dev`/`personal`）；`Setup` 模式下作为初始预勾选 |
+| `-Only <id,...>` | 仅处理（或在 `Setup` 模式下预勾选）指定的软件 / Skill ID |
+| `-Personalize <key,...\|all>` | 执行（或在 `Setup` 模式下预勾选）指定的非破坏性配置项或 `all` |
 | `-AppSource <Winget\|Official>` | 优先使用 `Winget`（默认）或官方下载链接（`Official`） |
 | `-ConfigureShell` | 同时检查/补齐当前 PowerShell 宿主对应的 `$PROFILE.CurrentUserAllHosts` |
+| `-UpgradeSkills` | 执行 `npx skills update -g -y` 将本机已追踪的全局 AI Skills 升级至最新版本 |
 
 ---
 
-## 4. 软件分组与个性化配置项
+## 4. 角色预设、软件分类与个性化配置项
 
-### 内置软件分组
+### 内置角色预设（[windows/catalog/roles.json](../../windows/catalog/roles.json)）
 
-| 分组 | 代表软件 |
+| 角色 | 面向场景 |
+| :--- | :--- |
+| `fullstack` | 全栈研发（`.NET` + 前端 `Node.js`/`pnpm` + 数据库/API + AI 编程智能体 + 核心研发 Skills） |
+| `dotnet` | `.NET` 后端与桌面研发（`.NET SDK`、`Visual Studio Professional`、`ILSpy`、全局工具、对比调试与架构 Skills） |
+| `frontend` | 现代前端研发（`Node.js`、`pnpm`、`VS Code`、`Chrome`、`modern-web-guidance`、`ambitious-ai`、`find-skills`） |
+| `ai-creator` | AI 智能体与多模态创作者（AI 工作台全家桶 + `FFmpeg`/`yt-dlp` + **全部 8 个全局 `ai-skills`**） |
+| `minimal` | 极简命令行基础环境（`Git`、`ripgrep`、`gh`、`PowerShell`、`jq`、`fzf`、`fd`、`bat`） |
+
+### 内置软件与 AI Skills 分类
+
+| 分类 | 代表项 |
 | :--- | :--- |
 | `base` | `Git`、`ripgrep` |
 | `dotnet` | `.NET SDK`、`Visual Studio Professional`、`ILSpy`、`dotnet-ef`、`dotnet-outdated`、`dotnet-counters`、`dotnet-trace`、`dotnet-dump` |
 | `ai` | `GitHub Copilot CLI`、`Cursor`、`Cursor CLI`、`DeepSeek Harness`、`Bionic` |
+| `ai-skills` | `ambitious-ai`、`drawio-skill`、`ffmpeg-skill`、`find-skills`、`i-have-adhd`、`last30days`、`modern-web-guidance`、`openmotion` |
 | `dev` | `Node.js`、`pnpm`、`VS Code`、`DBeaver`、`Bruno`、`gh`、`Windows Terminal`、`JetBrainsMono Nerd Font`、`PowerShell`、`Beyond Compare`、`FFmpeg`、`yt-dlp`、`jq`、`fzf`、`fd`、`bat` |
 | `personal` | `1Password`、`Microsoft PowerToys`、`Google Chrome`、`网易云音乐` |
 

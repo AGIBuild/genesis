@@ -46,6 +46,84 @@ function Find-DotNetCommand {
     return $null
 }
 
+function Find-WindowsNpxCli {
+    Sync-ProcessEnvironmentPath
+    foreach ($name in @('npx.cmd', 'npx')) {
+        $cmd = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cmd) { return $cmd.Source }
+    }
+    if ($env:OS -eq 'Windows_NT') {
+        foreach ($baseDir in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+            if (-not $baseDir) { continue }
+            $p = Join-Path (Join-Path $baseDir 'nodejs') 'npx.cmd'
+            if (Test-Path -LiteralPath $p -PathType Leaf) { return $p }
+        }
+    }
+    return $null
+}
+
+function Get-AgentSkillInventory {
+    $map = @{}
+    $lockPath = Join-Path (Join-Path $HOME '.agents') '.skill-lock.json'
+    $skillsRoot = Join-Path (Join-Path $HOME '.agents') 'skills'
+    if (-not (Test-Path -LiteralPath $lockPath -PathType Leaf) -or -not (Test-Path -LiteralPath $skillsRoot -PathType Container)) {
+        return $map
+    }
+    try {
+        $lockObj = ConvertFrom-Json -InputObject ([string](Get-Content -LiteralPath $lockPath -Raw -Encoding UTF8))
+        if ($lockObj -and $lockObj.PSObject.Properties['skills'] -and $lockObj.skills) {
+            foreach ($prop in $lockObj.skills.PSObject.Properties) {
+                $skillName = [string]$prop.Name
+                $skillMd = Join-Path (Join-Path $skillsRoot $skillName) 'SKILL.md'
+                if (-not (Test-Path -LiteralPath $skillMd -PathType Leaf)) { continue }
+                $val = $prop.Value
+                if ($val -and $val.PSObject.Properties['source'] -and $val.source) {
+                    $commit = if ($val.PSObject.Properties['commit'] -and $val.commit) { [string]$val.commit } else { '' }
+                    $ver = if ($commit.Length -ge 7) { $commit.Substring(0, 7) } elseif ($commit) { $commit } else { 'tracked' }
+                    $map[$skillName] = [pscustomobject]@{
+                        Source  = [string]$val.source
+                        Version = $ver
+                    }
+                }
+            }
+        }
+    } catch {}
+    return $map
+}
+
+function Install-GlobalAgentSkill {
+    param([Parameter(Mandatory)][string]$Spec)
+
+    $npxCli = Find-WindowsNpxCli
+    if (-not $npxCli) { return $false }
+    if (-not (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) { return $false }
+
+    $parts = $Spec -split '#', 2
+    $repo = $parts[0]
+    $skillName = $parts[1]
+    $agentsRaw = if ($env:GENESIS_SKILL_AGENTS) { $env:GENESIS_SKILL_AGENTS } else { 'codex,cursor,github-copilot' }
+    $agents = @($agentsRaw -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
+    $npxArgs = [Collections.Generic.List[string]]::new()
+    foreach ($tok in @('--yes', 'skills', 'add', $repo, '-g', '-s', $skillName)) { $npxArgs.Add($tok) }
+    if ($agents.Count -gt 0) {
+        $npxArgs.Add('-a')
+        foreach ($ag in $agents) { $npxArgs.Add($ag) }
+    }
+    $npxArgs.Add('-y')
+
+    return (Invoke-ExternalWithLiveTick -Executable $npxCli -Arguments $npxArgs.ToArray())
+}
+
+function Update-AllGlobalAgentSkills {
+    $npxCli = Find-WindowsNpxCli
+    if (-not $npxCli) { throw 'Node.js (npx) is required to upgrade global skills.' }
+    if (-not (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) { throw 'Git is required to upgrade global skills.' }
+    $PSNativeCommandUseErrorActionPreference = $false
+    & $npxCli --yes skills update -g -y
+    return ($LASTEXITCODE -eq 0)
+}
+
 function Get-CommandToolVersion {
     param([Parameter(Mandatory)][string]$CommandName)
 
@@ -572,6 +650,34 @@ function Register-GenesisDefaultWindowsPlugins {
             return $null
         }
 
+    Register-GenesisProvider -Name 'npx-skill' -ItemProperty 'npxSkill' -Priority 25 `
+        -TestAvailable { [bool](((Find-WindowsNpxCli) -and (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) -or (Find-WinGetCommand)) } `
+        -UnavailableReason 'Node.js (npx) or Git not found' `
+        -ValidateSpec {
+            param($Spec, $Id, $Path)
+            if ($Spec -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+#[a-z0-9][a-z0-9._-]*$') {
+                throw "Invalid npxSkill spec '$Spec' for '$Id' in $Path"
+            }
+        } `
+        -FormatMenuTag { param($Spec) 'npx-skill' } `
+        -FormatCliDetail {
+            param($Spec)
+            $parts = $Spec -split '#', 2
+            return "npx skills: $($parts[0]) ($($parts[1]))"
+        } `
+        -InstallItem {
+            param($Item)
+            return (Install-GlobalAgentSkill -Spec $Item.NpxSkill)
+        } `
+        -GetMissingPrereqId {
+            param($Item)
+            $reqs = [Collections.Generic.List[string]]::new()
+            if (-not (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) { $reqs.Add('git') }
+            if (-not (Find-WindowsNpxCli)) { $reqs.Add('node') }
+            if ($Item -and $Item.Id -eq 'ffmpeg-skill' -and -not (Get-CommandToolVersion -CommandName 'ffmpeg')) { $reqs.Add('ffmpeg') }
+            return $reqs.ToArray()
+        }
+
     Register-GenesisProvider -Name 'ps-script' -ItemProperty 'scriptUrl' -Priority 30 `
         -TestAvailable { $true } `
         -UnavailableReason 'PowerShell unavailable' `
@@ -602,6 +708,18 @@ function Register-GenesisDefaultWindowsPlugins {
         if ($Item.DotNetTool) {
             $key = $Item.DotNetTool.ToLowerInvariant()
             if ($Ctx.DotNet.Tools.ContainsKey($key)) { return $Ctx.DotNet.Tools[$key] }
+        }
+        return $null
+    }
+    Register-GenesisDetector -Name 'npx-skill' -Order 25 -DetectVersion {
+        param($Item, $Ctx)
+        if ($Item.NpxSkill -and $Ctx.PSObject.Properties['AgentSkills']) {
+            $parts = $Item.NpxSkill -split '#', 2
+            $repo = $parts[0]
+            $skillName = $parts[1]
+            if ($Ctx.AgentSkills.ContainsKey($skillName) -and $Ctx.AgentSkills[$skillName].Source -eq $repo) {
+                return $Ctx.AgentSkills[$skillName].Version
+            }
         }
         return $null
     }

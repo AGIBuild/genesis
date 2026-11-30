@@ -3,6 +3,8 @@
 TUI_SAVED_STTY=''
 TUI_ACTIVE=false
 SELECTED_INDICES=()
+SELECTED_SINGLE_INDEX=0
+SELECTED_SINGLE_ID=''
 
 tui_cleanup_terminal() {
   if $TUI_ACTIVE; then
@@ -135,7 +137,7 @@ tui_run_checkbox_menu() {
         row_to_sel[r]=${#sel_row_map[@]}
         sel_row_map+=("$r")
         sel_groups+=("$cur_grp")
-        checked+=(0)
+        checked+=("${MENU_ROW_PRECHECKED[r]:-0}")
         ;;
     esac
     w=$(tui_display_width "$st_txt")
@@ -350,4 +352,84 @@ tui_run_checkbox_menu() {
       SELECTED_INDICES+=("${MENU_ROW_CAT_IDX[r]}")
     fi
   done
+}
+
+tui_run_single_select() {
+  local item_count=${#SINGLE_ROW_IDS[@]}
+  local cursor=0 lines_drawn=0 i w col1_target=18 name_w pad pointer radio name_color desc_col
+
+  SELECTED_SINGLE_INDEX=0
+  SELECTED_SINGLE_ID=''
+  ((item_count > 0)) || return 0
+
+  for ((i = 0; i < item_count; i++)); do
+    w=$(tui_display_width "${SINGLE_ROW_TITLES[i]}")
+    if ((w + 2 > col1_target)); then col1_target=$((w + 2)); fi
+    if ((col1_target > 30)); then col1_target=30; fi
+  done
+
+  tui_draw_single_frame() {
+    local idx
+    if ((lines_drawn > 0)); then
+      printf '\033[%dA\r' "$lines_drawn"
+    fi
+    lines_drawn=0
+
+    for ((idx = 0; idx < item_count; idx++)); do
+      printf '\033[2K'
+      name_w=$(tui_display_width "${SINGLE_ROW_TITLES[idx]}")
+      pad=$((col1_target - name_w))
+      if ((pad < 1)); then pad=1; fi
+      desc_col=''
+      if [[ -n ${SINGLE_ROW_DESCS[idx]} ]]; then
+        desc_col=" ${C_DIM}— ${SINGLE_ROW_DESCS[idx]}${C_RESET}"
+      fi
+      if ((idx == cursor)); then
+        pointer="${C_CYAN_BOLD}❯${C_RESET}"
+        radio="${C_MAGENTA_BOLD}(●)${C_RESET}"
+        name_color="$C_CYAN_BOLD"
+      else
+        pointer=" "
+        radio="( )"
+        name_color="$C_BOLD"
+      fi
+      printf '  %s %s %s%s%s%*s%s\n' \
+        "$pointer" "$radio" "$name_color" "${SINGLE_ROW_TITLES[idx]}" "$C_RESET" \
+        "$pad" '' "$desc_col"
+      lines_drawn=$((lines_drawn + 1))
+    done
+
+    printf '\033[2K  %sRole preset: %s%s %s(↑/↓ move · Enter select · q quit)%s\n' \
+      "$C_CYAN_BOLD" "${SINGLE_ROW_IDS[cursor]}" "$C_RESET" "$C_DIM" "$C_RESET"
+    lines_drawn=$((lines_drawn + 1))
+  }
+
+  tui_enter_raw_mode
+  tui_draw_single_frame
+
+  while true; do
+    tui_read_key
+    case $TUI_KEY in
+      UP)
+        cursor=$(((cursor - 1 + item_count) % item_count))
+        tui_draw_single_frame
+        ;;
+      DOWN)
+        cursor=$(((cursor + 1) % item_count))
+        tui_draw_single_frame
+        ;;
+      SPACE|ENTER)
+        break
+        ;;
+      QUIT)
+        tui_leave_raw_mode
+        printf 'Setup stopped.\n'
+        exit 0
+        ;;
+    esac
+  done
+
+  tui_leave_raw_mode
+  SELECTED_SINGLE_INDEX=$cursor
+  SELECTED_SINGLE_ID=${SINGLE_ROW_IDS[cursor]}
 }

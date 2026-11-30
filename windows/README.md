@@ -40,12 +40,16 @@ $env:GENESIS_GH_PROXY = 'https://ghfast.top'
 irm https://ghfast.top/https://raw.githubusercontent.com/AGIBuild/genesis/main/install.ps1 | iex
 ```
 
-### 2.4 Local Repository Checkout
+### 2.4 Local Repository Checkout (Zero Release Download)
 
-If you already cloned the repository, run directly from the repository root:
+If you already cloned the repository, run `.\install.ps1` directly from the repository root—GENESIS automatically detects the local checkout, skips downloading `genesis-windows.zip`, and executes your local workspace scripts directly:
 
 ```powershell
-.\windows\Setup.ps1 -Action Setup
+# Launch interactive wizard with Role Preset picker
+.\install.ps1
+
+# Pre-select a role preset while keeping full interactive choice in the TUI
+.\install.ps1 -Profile FullStack
 ```
 
 ### 2.5 Installer Environment Variables
@@ -71,43 +75,53 @@ The interactive wizard guides you through three stages:
 Once installed via `install.ps1`, you can invoke `genesis` directly from any terminal (or `.\windows\Setup.ps1` from a cloned repo):
 
 ```powershell
-# Launch interactive wizard
-genesis -Action Setup
+# Launch interactive wizard (or pre-select a role while keeping full interactive choice)
+.\install.ps1
+.\install.ps1 -Profile FullStack
 
-# Read-only preview of missing software and personalization states
-.\windows\Setup.ps1 -Action Plan -Profile DotNet,AI,Dev -Personalize all
+# Read-only preview of missing software, AI skills, and personalization states
+.\install.ps1 -Action Plan -Profile FullStack -Personalize all
 
-# Install by profile or specific package IDs
-.\windows\Setup.ps1 -Action Install -Profile DotNet,Dev
-.\windows\Setup.ps1 -Action Install -Only dotnet-sdk,dotnet-ef,node,pnpm -ConfigureShell
-
-# Apply specific personalization targets
-.\windows\Setup.ps1 -Action Install -Only git -Personalize git_aliases,git_workflow,git_bc,gitignore_global,ps_readline
+# Install by role/profile or specific package & AI skill IDs
+.\install.ps1 -Action Install -Profile AICreator
+.\install.ps1 -Action Install -Only ambitious-ai,ffmpeg-skill -UpgradeSkills
 
 # Verify installation and configuration states
-.\windows\Setup.ps1 -Action Check -Profile DotNet,Dev -ConfigureShell
+.\install.ps1 -Action Check -Profile DotNet -ConfigureShell
 ```
 
 | Parameter | Description |
 | :--- | :--- |
-| `-Action <Setup\|Plan\|Install\|Check>` | Select interactive wizard (`Setup`) or CLI lifecycle mode (`Plan` default) |
-| `-Profile <name,...>` | Add software profiles (`base` is always included automatically) |
-| `-Only <id,...>` | Restrict execution to specific catalog item IDs |
-| `-Personalize <key,...\|all>` | Run specific personalization keys or `all` |
+| `-Action <Setup\|Plan\|Install\|Check>` | Select interactive wizard (`Setup`) or CLI lifecycle mode |
+| `-Profile <name,...>` | Role preset (`fullstack`, `dotnet`, `frontend`, `ai-creator`, `minimal`) or category (`base`, `dotnet`, `ai`, `ai-skills`, `dev`, `personal`); pre-selects items in `Setup` mode |
+| `-Only <id,...>` | Restrict CLI execution (or pre-select in `Setup` mode) to specific catalog IDs |
+| `-Personalize <key,...\|all>` | Run (or pre-select in `Setup` mode) specific personalization keys or `all` |
 | `-AppSource <Winget\|Official>` | Prefer `Winget` (default) or official download URLs (`Official`) |
 | `-ConfigureShell` | Include `$PROFILE.CurrentUserAllHosts` check/creation for the active PowerShell host |
+| `-UpgradeSkills` | Run `npx skills update -g -y` to upgrade installed global AI Skills to newest versions |
 
 ---
 
-## 4. Profiles & Personalization Keys
+## 4. Roles, Categories & Personalization Keys
 
-### Built-in Software Profiles
+### Built-in Role Presets ([catalog/roles.json](./catalog/roles.json))
 
-| Profile | Included Highlights |
+| Role | Focus |
+| :--- | :--- |
+| `fullstack` | `.NET` + Web (`Node.js`/`pnpm`) + DB/API + AI coding agents + core engineering AI Skills |
+| `dotnet` | `.NET SDK`, `Visual Studio Professional`, `ILSpy`, `.NET` global tools, `VS Code`, `DBeaver`, `Bruno`, `Beyond Compare`, and architecture AI Skills |
+| `frontend` | `Node.js`, `pnpm`, `VS Code`, `Chrome`, `Cursor`, `Copilot CLI`, `modern-web-guidance`, `ambitious-ai`, `find-skills` |
+| `ai-creator` | All AI coding agents & workbenches + `FFmpeg`/`yt-dlp` + **all 8 global `ai-skills`** |
+| `minimal` | `Git`, `ripgrep`, `gh`, `PowerShell`, `jq`, `fzf`, `fd`, `bat` |
+
+### Built-in Software & Skill Categories ([catalog/software.json](./catalog/software.json))
+
+| Category | Included Highlights |
 | :--- | :--- |
 | `base` | `Git`, `ripgrep` |
 | `dotnet` | `.NET SDK`, `Visual Studio Professional`, `ILSpy`, `dotnet-ef`, `dotnet-outdated`, `dotnet-counters`, `dotnet-trace`, `dotnet-dump` |
 | `ai` | `GitHub Copilot CLI`, `Cursor`, `Cursor CLI`, `DeepSeek Harness`, `Bionic` |
+| `ai-skills` | `ambitious-ai`, `drawio-skill`, `ffmpeg-skill`, `find-skills`, `i-have-adhd`, `last30days`, `modern-web-guidance`, `openmotion` |
 | `dev` | `Node.js`, `pnpm`, `VS Code`, `DBeaver`, `Bruno`, `gh`, `Windows Terminal`, `JetBrainsMono Nerd Font`, `PowerShell`, `Beyond Compare`, `FFmpeg`, `yt-dlp`, `jq`, `fzf`, `fd`, `bat` |
 | `personal` | `1Password`, `Microsoft PowerToys`, `Google Chrome`, `NetEase Music` |
 

@@ -4,8 +4,8 @@ set -euo pipefail
 usage() {
   cat <<EOF
 Usage:
-  $0 setup [--mirror <tuna|ustc|aliyun>]
-  $0 <plan|apply|check> [--profile <name[,name...]>]... [--only <id,...>] [--personalize <key,...|all>] [--mirror <tuna|ustc|aliyun>] [--packages-only] [--yes]
+  $0 [setup] [--profile <role_or_profile[,...]>]... [--only <id,...>] [--personalize <key,...|all>] [--mirror <tuna|ustc|aliyun>]
+  $0 <plan|apply|check> [--profile <role_or_profile[,...]>]... [--only <id,...>] [--personalize <key,...|all>] [--mirror <tuna|ustc|aliyun>] [--packages-only] [--yes]
 EOF
 }
 
@@ -14,11 +14,16 @@ die() {
   exit 1
 }
 
-case ${1:-} in
-  -h|--help) usage; exit 0 ;;
-  setup|plan|apply|check) action=$1; shift ;;
-  *) usage >&2; exit 2 ;;
-esac
+if (($# == 0)); then
+  action=setup
+else
+  case ${1:-} in
+    -h|--help) usage; exit 0 ;;
+    setup|plan|apply|check) action=$1; shift ;;
+    -*) action=setup ;;
+    *) usage >&2; exit 2 ;;
+  esac
+fi
 
 # Composition Root: wire layers inward-out (Domain -> Use Cases -> Adapters -> UI/Presenter).
 root=$(cd -- "$(dirname -- "$0")" && pwd -P)
@@ -51,8 +56,9 @@ dotfiles_register_configs "$root"
 p13n_register_configs "$root"
 
 catalog_load "$root/catalog/software.list" || exit 1
+roles_load "$root/catalog/roles.list" || exit 1
 
-selected_profiles=(base)
+explicit_profiles=()
 only_ids=''
 personalize_keys=''
 app_source=auto
@@ -63,24 +69,21 @@ auto_yes=false
 add_profile() {
   local raw=$1 tok p
   IFS=',' read -r -a _prof_toks <<< "$raw"
-  for tok in "${_prof_toks[@]}"; do
+  for tok in ${_prof_toks[@]+"${_prof_toks[@]}"}; do
     tok=$(catalog_trim "$tok")
     [[ -n $tok ]] || continue
-    catalog_has_profile "$tok" || die "unknown profile '$tok' (available: ${CATALOG_PROFILE_LIST[*]})"
-    local exists=false
-    for p in "${selected_profiles[@]}"; do
-      if [[ $p == "$tok" ]]; then exists=true; break; fi
+    catalog_has_role_or_profile "$tok" || die "unknown profile or role '$tok' (roles: ${ROLE_IDS[*]:-none}; profiles: ${CATALOG_PROFILE_LIST[*]})"
+    for p in ${explicit_profiles[@]+"${explicit_profiles[@]}"}; do
+      if [[ $p == "$tok" ]]; then tok=''; break; fi
     done
-    if ! $exists; then
-      selected_profiles+=("$tok")
-    fi
+    [[ -n $tok ]] && explicit_profiles+=("$tok")
   done
 }
 
 while (($#)); do
   case $1 in
-    --profile)
-      [[ -n ${2:-} ]] || die '--profile requires a profile name'
+    --profile|--role)
+      [[ -n ${2:-} ]] || die "$1 requires a role or profile name"
       add_profile "$2"
       shift 2
       ;;
@@ -126,6 +129,9 @@ while (($#)); do
       auto_yes=true
       shift
       ;;
+    --upgrade-skills)
+      shift
+      ;;
     *)
       die "unknown argument: $1"
       ;;
@@ -139,7 +145,7 @@ if [[ $action == setup ]]; then
   if [[ -n $apt_mirror ]]; then
     system_apply_apt_mirror "$apt_mirror" || die "failed to apply APT mirror '$apt_mirror'"
   fi
-  ui_run_wizard "$root"
+  ui_run_wizard "$root" "$only_ids" "$personalize_keys" ${explicit_profiles[@]+"${explicit_profiles[@]}"}
   exit $?
 fi
 
@@ -147,5 +153,15 @@ if [[ $action == apply && -n $apt_mirror ]]; then
   system_apply_apt_mirror "$apt_mirror" || die "failed to apply APT mirror '$apt_mirror'"
 fi
 
-catalog_filter_indices "$only_ids" "${selected_profiles[@]}" || exit 1
+selected_profiles=(base)
+for _ep in ${explicit_profiles[@]+"${explicit_profiles[@]}"}; do
+  if [[ $_ep != base ]]; then
+    selected_profiles+=("$_ep")
+  fi
+done
+if [[ -n $only_ids ]] && ((${#explicit_profiles[@]} == 0)); then
+  catalog_filter_indices "$only_ids" || exit 1
+else
+  catalog_filter_indices "$only_ids" "${selected_profiles[@]}" || exit 1
+fi
 service_run_cli "$action" "$app_source" "$packages_only" "$personalize_keys" ${FILTERED_INDICES[@]+"${FILTERED_INDICES[@]}"}

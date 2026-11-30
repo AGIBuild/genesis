@@ -422,8 +422,8 @@ function pnx { pnpm dlx @args }
             $extPath = Join-Path (Join-Path $script:GenesisWindowsRoot 'catalog') 'editor-extensions.json'
             $specs = @(ConvertFrom-Json -InputObject ([string](Get-Content -LiteralPath $extPath -Raw -Encoding UTF8)))
             $PSNativeCommandUseErrorActionPreference = $false
-            $codeInstalled = if ($codeCli) { @(& $codeCli --list-extensions 2>$null | ForEach-Object { ([string]$_).ToLowerInvariant() }) } else { @() }
-            $cursorInstalled = if ($cursorCli) { @(& $cursorCli --list-extensions 2>$null | ForEach-Object { ([string]$_).ToLowerInvariant() }) } else { @() }
+            $codeInstalled = if ($codeCli) { try { @(& $codeCli --list-extensions 2>$null | ForEach-Object { ([string]$_).ToLowerInvariant() }) } catch { @() } } else { @() }
+            $cursorInstalled = if ($cursorCli) { try { @(& $cursorCli --list-extensions 2>$null | ForEach-Object { ([string]$_).ToLowerInvariant() }) } catch { @() } } else { @() }
             foreach ($s in $specs) {
                 $idLower = ([string]$s.id).ToLowerInvariant()
                 if ($codeCli -and ($codeInstalled -notcontains $idLower)) { return 'missing' }

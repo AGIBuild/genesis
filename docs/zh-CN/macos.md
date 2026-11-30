@@ -19,15 +19,17 @@
 支持零 Git 一行命令启动，或在克隆仓库后直接执行：
 
 ```sh
-# 方式一：零 Git 一键安装并启动（自动注册 ~/.local/bin/genesis）
+# 方式一：未克隆新机零 Git 一键安装并启动（下载并校验 GitHub Release）
 curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | sh
 
-# 方式二：仓库根目录本地启动
-./macos/bootstrap.sh setup
+# 方式二：克隆仓库根目录本地启动（免下载 Release；支持传入角色预设并保留交互自由选择权）
+./install.sh
+./install.sh --profile fullstack
 ```
 
-交互向导分三步引导装机：
-1. **自动安装软件**：列出内置分组（`base`、`dotnet`、`ai`、`dev`、`personal`、`shell`），自动跳过本机已装工具；用 `↑`/`↓` 移动、`Space` 单选、`g` 整组切换、`a` 全选、`Enter` 执行，并实时显示安装进度看板。
+交互向导分角色预选与三阶段引导装机：
+0. **角色预设选择（Role Preset）**：可交互选择 `fullstack`、`dotnet`、`frontend`、`ai-creator`、`minimal` 或 `custom`（也可命令行直接传 `--profile <角色>`），自动预勾选推荐项，同时**完整展示全部软件与 AI Skills 供你自由勾选或取消**。
+1. **自动安装软件与 AI Skills**：列出内置分类（`base`、`dotnet`、`ai`、`ai-skills`、`dev`、`personal`、`shell`），自动跳过本机已装工具与已追踪 Skill；用 `↑`/`↓` 移动、`Space` 单选、`g` 整组切换、`a` 全选、`Enter` 执行，并实时显示安装进度看板。
 2. **官方下载兜底**：对仍未安装的桌面应用，可按需勾选自动下载打开官方常青 `.dmg` 或官方下载页。
 3. **工具配置与系统个性化**：按需启用 Git 别名与工作流、Oh My Zsh 插件与历史隐私过滤、`.NET` 环境与开发证书、VS Code / Cursor 扩展及 macOS 开发者系统偏好。本机已有配置文件一律保留不覆盖。
 
@@ -36,40 +38,52 @@ curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | 
 ## 3. 命令行参数参考
 
 ```sh
-# 只读预览缺失软件与个性化项状态
-./macos/bootstrap.sh plan --profile dotnet --profile ai --profile dev --personalize all
+# 只读预览角色预设或指定分组状态
+./install.sh plan --profile fullstack --personalize all
 
-# 按分组或指定软件 ID 安装
-./macos/bootstrap.sh apply --profile dotnet --profile dev
-./macos/bootstrap.sh apply --only dotnet-sdk,dotnet-ef,node,pnpm --packages-only
+# 按角色预设或指定软件 / AI Skill ID 安装（自动补齐缺失前置依赖）
+./install.sh apply --profile ai-creator
+./install.sh apply --only ambitious-ai,ffmpeg-skill --packages-only
 
-# 定向执行个性化配置项
-./macos/bootstrap.sh apply --only git --personalize git_aliases,git_workflow,git_bc,gitignore_global,omz_plugins
+# 将本机已安装的全局 AI Skills 一键升级至最新版本
+./install.sh apply --only git,node --upgrade-skills --packages-only
 
 # 装机验收检查
-./macos/bootstrap.sh check --profile dotnet --profile dev
+./install.sh check --profile dotnet
 ```
 
 | 参数 | 说明 |
 | :--- | :--- |
-| `--profile <分组>` | 叠加软件分组（可重复传入；默认始终包含 `base`） |
-| `--only <id,...>` | 仅处理指定的软件 ID（逗号分隔） |
-| `--personalize <key,...\|all>` | 执行指定的非破坏性配置项或 `all` |
+| `--profile <角色或分组,...>` | 指定角色预设（`fullstack`/`dotnet`/`frontend`/`ai-creator`/`minimal`）或分类（`base`/`ai`/`ai-skills`/`dev`/`personal`/`shell`）；交互模式下作为初始预勾选项 |
+| `--only <id,...>` | 仅处理（或在交互模式下预勾选）指定的软件 / Skill ID |
+| `--personalize <key,...\|all>` | 执行（或在交互模式下预勾选）指定的非破坏性配置项或 `all` |
 | `--app-source <brew\|official>` | 优先使用 Homebrew（默认 `brew`）或官方安装包/下载页（`official`） |
 | `--oh-my-zsh` | 叠加 `shell` 分组的快捷参数 |
-| `--packages-only` | 仅处理软件包，跳过配置文件检查 |
+| `--packages-only` | 仅处理软件与 AI Skills，跳过配置文件检查 |
+| `--upgrade-skills` | 执行 `npx skills update -g -y` 将已安装的全局 AI Skills 升级至最新版本 |
 
 ---
 
-## 4. 软件分组与个性化配置项
+## 4. 角色预设、软件分类与个性化配置项
 
-### 内置软件分组
+### 内置角色预设（[macos/catalog/roles.list](../../macos/catalog/roles.list)）
 
-| 分组 | 代表软件 |
+| 角色 | 面向场景 |
+| :--- | :--- |
+| `fullstack` | 全栈研发（`.NET` + 前端 `Node.js`/`pnpm` + 容器数据库 + AI 工作台 + 核心研发 Skills） |
+| `dotnet` | `.NET` 后端与桌面研发（`.NET` 全家桶 + `VS Code` / `OrbStack` / `DBeaver` / `Bruno` / `Beyond Compare` + 架构 Skills） |
+| `frontend` | 现代前端研发（`mise`、`Node.js`、`pnpm`、`VS Code`、`Chrome`、`modern-web-guidance`、`ambitious-ai`、`find-skills`） |
+| `ai-creator` | AI 智能体与多模态创作者（AI 编程工作台全家桶 + `FFmpeg`/`yt-dlp` + **全部 8 个全局 `ai-skills`**） |
+| `minimal` | 极简命令行基础环境（`chezmoi`、`git`、`ripgrep`、`gh`、`jq`、`fzf`、`fd`、`bat`） |
+
+### 内置软件与 AI Skills 分类
+
+| 分类 | 代表项 |
 | :--- | :--- |
 | `base` | `chezmoi`、`git`、`ripgrep` |
 | `dotnet` | `.NET SDK`、`ILSpy`、`dotnet-ef`、`dotnet-outdated`、`dotnet-counters`、`dotnet-trace`、`dotnet-dump` |
 | `ai` | `GitHub Copilot CLI`、`Cursor`、`Cursor CLI`、`DeepSeek Harness`、`Bionic` |
+| `ai-skills` | `ambitious-ai`、`drawio-skill`、`ffmpeg-skill`、`find-skills`、`i-have-adhd`、`last30days`、`modern-web-guidance`、`openmotion` |
 | `dev` | `mise`、`Node.js`、`pnpm`、`VS Code`、`OrbStack`、`DBeaver`、`Bruno`、`gh`、`iTerm2`、`JetBrainsMono Nerd Font`、`Beyond Compare`、`FFmpeg`、`yt-dlp`、`jq`、`fzf`、`fd`、`bat` |
 | `personal` | `1Password`、`Rectangle`、`Google Chrome`、`网易云音乐` |
 | `shell` | `Oh My Zsh` |

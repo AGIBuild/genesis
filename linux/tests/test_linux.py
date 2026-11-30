@@ -363,6 +363,26 @@ fi
         self.assertIn("Missing:   tmux (APT package: tmux)", strip_ansi(inst.stdout))
         self.assertTrue((inst_home / ".local/bin/genesis").is_file())
 
+        # 4. Run install.sh inside local repo checkout WITHOUT GENESIS_ARCHIVE_URL:
+        #    must execute local scripts directly without downloading any release archive, and resolve role `iot-edge`!
+        local_env = self.env(
+            {
+                "HOME": str(inst_home),
+                "GENESIS_BIN_DIR": str(inst_home / "clone-bin"),
+            }
+        )
+        local_run = subprocess.run(
+            ["sh", str(self.repo_root / "install.sh"), "plan", "--profile", "iot-edge", "--packages-only"],
+            env=local_env,
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(local_run.returncode, 0, local_run.stdout + "\n" + local_run.stderr)
+        self.assertIn("Using local repository checkout", local_run.stdout)
+        self.assertNotIn("Downloading genesis-linux.tar.gz", local_run.stdout)
+        self.assertIn("Docker Engine", strip_ansi(local_run.stdout))
+        self.assertIn("GitHub CLI", strip_ansi(local_run.stdout))
+
     def test_auto_installs_missing_prerequisites_and_dotnet_sdk_script(self):
         # 1. `apply --only oh-my-zsh` without git automatically adds `apt:git` first, then clones Oh My Zsh.
         #    Hide host /usr/bin/git by building an isolated PATH with standard coreutils/bash/awk/etc. but no `git` initially.

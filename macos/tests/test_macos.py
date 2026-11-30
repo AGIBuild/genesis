@@ -203,17 +203,21 @@ touch "$target/oh-my-zsh.sh"
         self.assertEqual(proc.returncode, status, proc.stdout + proc.stderr)
         return proc.stdout + proc.stderr
 
-    def run_wizard_steps(self, steps, extra_env=None, status=0):
+    def run_wizard_steps(self, steps, extra_env=None, status=0, wizard_args=None):
         env = dict(self.env, GENESIS_FORCE_COLOR="1")
         env.pop("NO_COLOR", None)
         if extra_env:
             env.update(extra_env)
 
+        cmd = ["/bin/bash", str(self.mac / "bootstrap.sh"), "setup"]
+        if wizard_args:
+            cmd.extend(wizard_args)
+
         master, slave = pty.openpty()
         transcript = bytearray()
         try:
             proc = subprocess.Popen(
-                ["/bin/bash", str(self.mac / "bootstrap.sh"), "setup"],
+                cmd,
                 cwd=self.mac,
                 env=env,
                 stdin=slave,
@@ -390,6 +394,7 @@ touch "$target/oh-my-zsh.sh"
         # Phase 3 (Tool & System Personalization): ~/.zshrc is ALREADY present ('existing file preserved'),
         # Select first two missing items ([0]=~/.gitconfig, [1]=~/.gitignore_global) + Down to [2]=Git user.name & email!
         raw = self.run_wizard_steps([
+            ("Role preset:", b"\r"),
             ("Selected: 0/6", b"\x1b[B\x1b[B\x1b[B \x1b[B \r"),
             ("Install these 2 item(s) automatically? [Y/n]:", b"\n"),
             ("Selected: 0/1", b" \r"),
@@ -443,7 +448,7 @@ touch "$target/oh-my-zsh.sh"
 
         # Verify viewport scrolling in small terminals (GENESIS_TUI_HEIGHT=10) and 'g' group-toggle shortcut!
         small_tty_raw = self.run_wizard_steps(
-            [("Selected: 0/4", b"g"), ("Selected: 2/4", b"q")],
+            [("Role preset:", b"\r"), ("Selected: 0/4", b"g"), ("Selected: 2/4", b"q")],
             extra_env={"GENESIS_TUI_HEIGHT": "10"},
         )
         small_plain = strip_ansi(small_tty_raw)
@@ -451,7 +456,7 @@ touch "$target/oh-my-zsh.sh"
         self.assertIn("Selected: 2/4", small_plain)
         # Verify NO_COLOR disables color escape sequences while 'q' exits cleanly
         no_color_raw = self.run_wizard_steps(
-            [("Selected: 0/", b"q")],
+            [("Role preset:", b"\r"), ("Selected: 0/", b"q")],
             extra_env={"NO_COLOR": "1", "GENESIS_FORCE_COLOR": "0"},
         )
         self.assertNotIn("\x1b[32m", no_color_raw)
@@ -547,6 +552,7 @@ touch "$target/oh-my-zsh.sh"
         # In test catalog (`self.mac`), Git Aliases & Zsh History & Privacy are in Phase 3 alongside missing items.
         # Select all ('a') in Phase 3 or skip Phase 1/2 and toggle Git Aliases in Phase 3:
         rerun_raw = self.run_wizard_steps([
+            ("Role preset:", b"\r"),
             ("Selected: 0/6", b"\r"),
             ("Selected: 0/3", b"\r"),
             ("Selected: 0/3", b"\x1b[B \x1b[B \r"),
@@ -717,6 +723,7 @@ service_run_cli check brew true '' "${{FILTERED_INDICES[@]}}"
         raw = self.run_wizard_steps(
             [
                 ("Install Homebrew now? [Y/n]:", b"\n"),
+                ("Role preset:", b"\r"),
                 ("Selected: 0/5", b" \r"),
                 ("Install these 1 item(s) automatically? [Y/n]:", b"\n"),
                 ("Selected: 0/3", b"\r"),
@@ -734,6 +741,159 @@ service_run_cli check brew true '' "${{FILTERED_INDICES[@]}}"
         self.assertNotIn("unavailable: Homebrew not installed", plain)
         self.assertIn("Installed automatically: 1", plain)
         self.assertIn("homebrew:installed", self.log.read_text())
+
+    def test_global_agent_skills_install_untracked_upgrade_and_check(self):
+        import json
+
+        repo_root = Path(__file__).resolve().parents[2]
+        real_mac = Path(__file__).resolve().parents[1]
+        bin_path = Path(self.env["PATH"].split(":")[0])
+
+        # 1. Root `./install.sh` inside a cloned repository uses local scripts directly (zero GitHub Release download).
+        local_env = dict(self.env, GENESIS_BIN_DIR=str(self.home / ".local/bin"))
+        root_plan = subprocess.run(
+            ["sh", str(repo_root / "install.sh"), "plan", "--only", "ambitious-ai", "--packages-only"],
+            cwd=repo_root,
+            env=local_env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(root_plan.returncode, 0, root_plan.stdout + root_plan.stderr)
+        self.assertIn("Using local repository checkout", root_plan.stdout)
+        self.assertIn("Missing:   ambitious-ai (npx skills: AGIBuild/ambitious-ai (ambitious-ai))", strip_ansi(root_plan.stdout))
+        self.assertEqual(self.log.read_text(), "")
+        self.assertFalse((self.home / ".local/bin/genesis").exists(), "Read-only plan should not write shim")
+
+        # 2. Teach brew stub to materialize `node` + `npx` and `ffmpeg` when installed as prerequisites!
+        npx_stub_body = (
+            "#!/bin/bash\n"
+            "set -eu\n"
+            'echo "npx:$*" >> "$LOG"\n'
+            'if [[ ${1:-} == "--yes" ]]; then shift; fi\n'
+            'if [[ ${1:-} == "skills" && ${2:-} == "add" ]]; then\n'
+            '  repo=$3; shift 3\n'
+            '  skill=""\n'
+            '  while (($#)); do\n'
+            '    if [[ $1 == "-s" || $1 == "--skill" ]]; then skill=$2; shift 2; else shift; fi\n'
+            '  done\n'
+            '  mkdir -p "$HOME/.agents/skills/$skill"\n'
+            '  printf -- "---\\nname: %s\\n---\\n" "$skill" > "$HOME/.agents/skills/$skill/SKILL.md"\n'
+            '  python3 - "$HOME/.agents/.skill-lock.json" "$skill" "$repo" <<\'PY\'\n'
+            'import json, os, sys\n'
+            'p, s, r = sys.argv[1], sys.argv[2], sys.argv[3]\n'
+            'data = json.load(open(p)) if os.path.exists(p) else {"version": 3, "skills": {}}\n'
+            'data.setdefault("skills", {})[s] = {"source": r, "sourceType": "github", "commit": "a579e35000000"}\n'
+            'os.makedirs(os.path.dirname(p), exist_ok=True)\n'
+            'json.dump(data, open(p, "w"), indent=2)\n'
+            'PY\n'
+            'fi\n'
+        )
+        saved_npx = Path(self.env["TMPDIR"]) / "saved_npx"
+        saved_npx.write_text(npx_stub_body)
+        saved_npx.chmod(0o700)
+
+        brew_src = (bin_path / "brew").read_text()
+        (bin_path / "brew").write_text(
+            brew_src.replace(
+                'echo "$pkg 1.0.0" >> "$FORMULA_STATE"',
+                'echo "$pkg 1.0.0" >> "$FORMULA_STATE"\n'
+                '    if [[ $pkg == node ]]; then\n'
+                '      cp "$SAVED_NPX_BIN" "$BIN_DIR/npx" && chmod +x "$BIN_DIR/npx"\n'
+                '      printf "#!/bin/bash\\necho v24.0.0\\n" > "$BIN_DIR/node" && chmod +x "$BIN_DIR/node"\n'
+                '    elif [[ $pkg == ffmpeg ]]; then\n'
+                '      printf "#!/bin/bash\\necho 8.0\\n" > "$BIN_DIR/ffmpeg" && chmod +x "$BIN_DIR/ffmpeg"\n'
+                '    fi',
+            )
+        )
+        (bin_path / "brew").chmod(0o700)
+
+        skill_env = dict(local_env, SAVED_NPX_BIN=str(saved_npx), BIN_DIR=str(bin_path))
+
+        # Selecting `ffmpeg-skill,ambitious-ai` on a fresh machine (no Node.js, no FFmpeg) auto-expands
+        # `node` + `ffmpeg`, installs them via brew first, then installs both skills via `npx skills add`,
+        # and registers the local `genesis` CLI shim!
+        fresh_apply = subprocess.run(
+            ["sh", str(repo_root / "install.sh"), "apply", "--only", "ffmpeg-skill,ambitious-ai", "--packages-only"],
+            cwd=repo_root,
+            env=skill_env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(fresh_apply.returncode, 0, fresh_apply.stdout + fresh_apply.stderr)
+        self.assertTrue((self.home / ".local/bin/genesis").is_file())
+        calls = self.log.read_text().splitlines()
+        self.assertIn('brew:brew "node"', calls)
+        self.assertIn('brew:brew "ffmpeg"', calls)
+        self.assertIn("npx:--yes skills add kajisho5/ffmpeg-skill -g -s ffmpeg-skill -a codex cursor github-copilot -y", calls)
+        self.assertIn("npx:--yes skills add AGIBuild/ambitious-ai -g -s ambitious-ai -a codex cursor github-copilot -y", calls)
+        self.assertLess(calls.index('brew:brew "node"'), calls.index("npx:--yes skills add AGIBuild/ambitious-ai -g -s ambitious-ai -a codex cursor github-copilot -y"))
+
+        chk_ok = subprocess.run(
+            ["sh", str(repo_root / "install.sh"), "check", "--only", "ffmpeg-skill,ambitious-ai", "--packages-only"],
+            cwd=repo_root,
+            env=skill_env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(chk_ok.returncode, 0, chk_ok.stdout + chk_ok.stderr)
+        self.assertIn("Installed: ambitious-ai (a579e35)", strip_ansi(chk_ok.stdout))
+
+        # 3. Untracked skill on disk fails `check`, and `apply --upgrade-skills` re-tracks it + upgrades existing skills!
+        lock_file = self.home / ".agents/.skill-lock.json"
+        lock_data = json.loads(lock_file.read_text())
+        del lock_data["skills"]["ambitious-ai"]
+        lock_file.write_text(json.dumps(lock_data, indent=2))
+        self.log.write_text("")
+
+        untracked_chk = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "check", "--only", "ambitious-ai", "--packages-only"],
+            cwd=real_mac,
+            env=skill_env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(untracked_chk.returncode, 1)
+
+        upgrade_apply = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "apply", "--only", "ambitious-ai", "--packages-only", "--upgrade-skills"],
+            cwd=real_mac,
+            env=skill_env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(upgrade_apply.returncode, 0, upgrade_apply.stdout + upgrade_apply.stderr)
+        self.assertEqual(
+            self.log.read_text().splitlines(),
+            [
+                "npx:--yes skills add AGIBuild/ambitious-ai -g -s ambitious-ai -a codex cursor github-copilot -y",
+                "npx:--yes skills update -g -y",
+            ],
+        )
+
+        # 4. Interactive Mode with `--profile minimal`: pre-selects `minimal` pending items (`chezmoi` + `ripgrep` = 2/6),
+        #    while keeping ALL 6 uninstalled items visible so the user can UNCHECK `chezmoi` (Space),
+        #    CHECK `mise` (Down x2, Space — outside `minimal`!), and confirm!
+        self.log.write_text("")
+        role_raw = self.run_wizard_steps(
+            [
+                ("Selected: 2/6", b" \x1b[B\x1b[B \r"),
+                ("Install these 2 item(s) automatically? [Y/n]:", b"\n"),
+                ("Selected: 0/3", b"\r"),
+                ("Selected:", b"q"),
+            ],
+            wizard_args=["--profile", "minimal"],
+        )
+        role_plain = strip_ansi(role_raw)
+        self.assertIn("Role / profile pre-selected: minimal", role_plain)
+        role_calls = self.log.read_text().splitlines()
+        self.assertIn('brew:brew "ripgrep"', role_calls)
+        self.assertIn('brew:brew "mise"', role_calls)
+        self.assertNotIn('brew:brew "chezmoi"', role_calls)
 
 
 if __name__ == "__main__":

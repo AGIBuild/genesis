@@ -3,13 +3,14 @@
 param(
     [ValidateSet('Setup', 'Plan', 'Install', 'Check')]
     [string]$Action = 'Plan',
-    [Alias('Profile')]
+    [Alias('Profile', 'Role')]
     [string[]]$PackageProfile = @(),
     [string[]]$Only = @(),
     [string[]]$Personalize = @(),
     [ValidateSet('Winget', 'Official')]
     [string]$AppSource = 'Winget',
-    [switch]$ConfigureShell
+    [switch]$ConfigureShell,
+    [switch]$UpgradeSkills
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,22 +29,28 @@ Register-GenesisDefaultWindowsPlugins -ScriptRoot $PSScriptRoot
 Register-GenesisPersonalizationPlugins -ScriptRoot $PSScriptRoot
 
 $catalogPath = Join-Path (Join-Path $PSScriptRoot 'catalog') 'software.json'
+$rolesPath = Join-Path (Join-Path $PSScriptRoot 'catalog') 'roles.json'
 $catalog = Read-GenesisCatalog -Path $catalogPath
+$roles = Read-GenesisRoles -Path $rolesPath
 
 if ($Action -eq 'Setup') {
-    if ($PSBoundParameters.ContainsKey('PackageProfile') -or
-        $PSBoundParameters.ContainsKey('Only') -or
-        $PSBoundParameters.ContainsKey('Personalize') -or
-        $PSBoundParameters.ContainsKey('AppSource') -or
-        $PSBoundParameters.ContainsKey('ConfigureShell')) {
-        throw 'Setup selects options interactively. Do not combine -Action Setup with filter or mode flags.'
+    if ($PSBoundParameters.ContainsKey('AppSource')) {
+        throw 'Setup displays both automatic and official install stages interactively; omit -AppSource with -Action Setup.'
     }
-    $ok = Invoke-GenesisSetupWizard -Catalog $catalog -ScriptRoot $PSScriptRoot
+    $ok = Invoke-GenesisSetupWizard -Catalog $catalog -ScriptRoot $PSScriptRoot -Roles $roles `
+        -PreselectProfiles $PackageProfile -PreselectOnly $Only -PreselectPersonalize $Personalize `
+        -UpgradeSkills:$UpgradeSkills
     if (-not $ok) { exit 1 }
     return
 }
 
-$profileNames = @('base') + $PackageProfile
-$selectedItems = Select-GenesisCatalogItems -Catalog $catalog -Profiles $profileNames -OnlyIds $Only
-$succeeded = Invoke-GenesisCliRun -Action $Action -Items $selectedItems -AppSource $AppSource -ConfigureShell:$ConfigureShell -Personalize $Personalize -ScriptRoot $PSScriptRoot -Catalog $catalog
+$selectedItems = if ($Only.Count -gt 0 -and $PackageProfile.Count -eq 0) {
+    Select-GenesisCatalogItems -Catalog $catalog -OnlyIds $Only -Roles $roles
+} else {
+    $profileNames = @('base') + $PackageProfile
+    Select-GenesisCatalogItems -Catalog $catalog -Profiles $profileNames -OnlyIds $Only -Roles $roles
+}
+$succeeded = Invoke-GenesisCliRun -Action $Action -Items $selectedItems -AppSource $AppSource `
+    -ConfigureShell:$ConfigureShell -Personalize $Personalize -ScriptRoot $PSScriptRoot `
+    -Catalog $catalog -UpgradeSkills:$UpgradeSkills
 if (-not $succeeded) { exit 1 }

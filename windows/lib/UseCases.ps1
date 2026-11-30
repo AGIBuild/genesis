@@ -25,11 +25,13 @@ function Get-GenesisInventorySnapshot {
     }
     $dotnetInv = Get-DotNetInventory -DotNetSource $DotNetSource
     $registryApps = @(Get-WindowsRegistryAppMap)
+    $agentSkills = Get-AgentSkillInventory
 
     $ctx = [pscustomobject]@{
         WinGetMap    = $wingetMap
         DotNet       = $dotnetInv
         RegistryApps = $registryApps
+        AgentSkills  = $agentSkills
     }
 
     $detectors = @(Get-GenesisDetectors)
@@ -74,7 +76,7 @@ function Expand-GenesisPrerequisites {
             if (-not $it.AutoProvider -or -not $providersByName.ContainsKey($it.AutoProvider)) { continue }
             $prov = $providersByName[$it.AutoProvider]
             if (-not $prov.GetMissingPrereqId) { continue }
-            $prereqIds = @(& $prov.GetMissingPrereqId | Where-Object { $_ })
+            $prereqIds = @(& $prov.GetMissingPrereqId $it | Where-Object { $_ })
             foreach ($prereqId in $prereqIds) {
                 if (-not $catalogById.ContainsKey($prereqId) -or $seenIds.ContainsKey($prereqId)) { continue }
                 $reqItem = $catalogById[$prereqId]
@@ -309,7 +311,8 @@ function Invoke-GenesisCliRun {
         [bool]$ConfigureShell = $false,
         [string[]]$Personalize = @(),
         [Parameter(Mandatory)][string]$ScriptRoot,
-        [AllowEmptyCollection()][object[]]$Catalog = @()
+        [AllowEmptyCollection()][object[]]$Catalog = @(),
+        [bool]$UpgradeSkills = $false
     )
 
     $summary = New-GenesisSummary
@@ -321,7 +324,17 @@ function Invoke-GenesisCliRun {
     $dotnet = Find-DotNetCommand
 
     $statusById = if (($Action -eq 'Plan' -or $Action -eq 'Install') -and -not $winget -and -not $dotnet) {
-        @{}
+        $skillInv = Get-AgentSkillInventory
+        $onlySkillMap = @{}
+        foreach ($it in $Items) {
+            if ($it.NpxSkill) {
+                $parts = $it.NpxSkill -split '#', 2
+                if ($skillInv.ContainsKey($parts[1]) -and $skillInv[$parts[1]].Source -eq $parts[0]) {
+                    $onlySkillMap[$it.Id] = $skillInv[$parts[1]].Version
+                }
+            }
+        }
+        $onlySkillMap
     } else {
         Get-GenesisInventorySnapshot -Items $Items -WinGetSource $winget -DotNetSource $dotnet
     }
@@ -375,6 +388,13 @@ function Invoke-GenesisCliRun {
 
     if ($ConfigureShell -or $Personalize.Count -gt 0) {
         if (-not (Invoke-GenesisShellProfile -Mode $Action -ScriptRoot $ScriptRoot -Summary $summary -PersonalizeKeys $Personalize -IncludeCoreProfile:$ConfigureShell)) {
+            $failed = $true
+        }
+    }
+
+    if ($Action -eq 'Install' -and $UpgradeSkills) {
+        Publish-GenesisEvent -EventName 'Section' -Payload @{ Title = 'Global AI Agent Skills (Upgrade)' }
+        if (-not (Update-AllGlobalAgentSkills)) {
             $failed = $true
         }
     }

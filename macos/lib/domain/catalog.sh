@@ -20,7 +20,7 @@ ROLE_P13N_KEYS=()
 ROLE_DESCS=()
 
 catalog_trim() {
-  local s=$1
+  local LC_ALL=C s=$1
   s="${s#"${s%%[![:space:]]*}"}"
   s="${s%"${s##*[![:space:]]}"}"
   printf '%s' "$s"
@@ -52,7 +52,7 @@ catalog_has_role_or_profile() {
 }
 
 roles_load() {
-  local file=$1 line lineno=0 rest col
+  local LC_ALL=C file=$1 line lineno=0 rest col
   local -a fields
   local rid rtitle rprofs rextra rp13n rdesc
 
@@ -121,7 +121,7 @@ catalog_find_id() {
 }
 
 catalog_load() {
-  local file=$1 line lineno=0 rest col i
+  local LC_ALL=C file=$1 line lineno=0 rest col i
   local -a fields
   local id name profile auto detect dmg page desc
 

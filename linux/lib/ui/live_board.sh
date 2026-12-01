@@ -38,7 +38,8 @@ live_board_init() {
   LIVE_BOARD_SPINNER_IDX=0
 
   for idx in "$@"; do
-    local name=${CATALOG_NAMES[idx]}
+    local name
+    name=$(i18n_item_name "${CATALOG_IDS[idx]}" "${CATALOG_NAMES[idx]}")
     local spec=${CATALOG_AUTOS[idx]}
     LIVE_ITEM_NAMES+=("$name")
     LIVE_ITEM_SPECS+=("$spec")
@@ -53,7 +54,7 @@ live_board_init() {
   if live_board_is_tty && ((LIVE_ITEMS_TOTAL > 0)); then
     LIVE_BOARD_ACTIVE=true
     printf '\n'
-    theme_section "Installing $LIVE_ITEMS_TOTAL selected item(s) — live status"
+    theme_section "$(i18n_t ui.live.title 'Installing {0} selected item(s) — live status' "$LIVE_ITEMS_TOTAL")"
     printf '\033[?25l\033[?7l'
     live_board_draw 0
   else
@@ -117,9 +118,15 @@ live_board_draw() {
   LIVE_BOARD_DRAWN_LINES=0
 
   if ((start_row > 0)); then
-    printf '\033[2K  %s↑ %d earlier item(s)%s\n' "$C_DIM" "$start_row" "$C_RESET"
+    printf '\033[2K  %s%s%s\n' "$C_DIM" "$(i18n_t ui.live.earlier '↑ {0} earlier item(s)' "$start_row")" "$C_RESET"
     LIVE_BOARD_DRAWN_LINES=$((LIVE_BOARD_DRAWN_LINES + 1))
   fi
+
+  local lbl_queued lbl_installed lbl_failed lbl_installing
+  lbl_queued=$(i18n_t ui.badge.queued 'queued')
+  lbl_installed=$(i18n_t ui.badge.installed 'installed')
+  lbl_failed=$(i18n_t ui.badge.failed 'failed')
+  lbl_installing=$(i18n_t ui.live.installing 'installing...')
 
   for ((i = start_row; i < end_row; i++)); do
     printf '\033[2K'
@@ -131,28 +138,28 @@ live_board_draw() {
       queued)
         icon="${C_DIM}[·]${C_RESET}"
         name_col="${C_DIM}${LIVE_ITEM_NAMES[i]}${C_RESET}"
-        plain_badge='queued'
-        badge="${C_DIM}queued${C_RESET}"
+        plain_badge="$lbl_queued"
+        badge="${C_DIM}${lbl_queued}${C_RESET}"
         right_info="${C_DIM}[${LIVE_ITEM_SPECS[i]}]${C_RESET}"
         ;;
       running)
         icon="${C_CYAN_BOLD}[${spin}]${C_RESET}"
         name_col="${C_CYAN_BOLD}${LIVE_ITEM_NAMES[i]}${C_RESET}"
-        plain_badge="${LIVE_ITEM_DETAILS[i]:-installing...}"
+        plain_badge="${LIVE_ITEM_DETAILS[i]:-$lbl_installing}"
         badge="${C_YELLOW}${plain_badge}${C_RESET}"
         right_info="${C_CYAN}${LIVE_ITEM_TIMES[i]}${C_RESET} ${C_DIM}[${LIVE_ITEM_SPECS[i]}]${C_RESET}"
         ;;
       done)
         icon="${C_GREEN}[✓]${C_RESET}"
         name_col="${C_GREEN}${LIVE_ITEM_NAMES[i]}${C_RESET}"
-        plain_badge="installed · ${LIVE_ITEM_DETAILS[i]}"
+        plain_badge="${lbl_installed} · ${LIVE_ITEM_DETAILS[i]}"
         badge="$(theme_badge_installed "${LIVE_ITEM_DETAILS[i]}")"
         right_info="${C_DIM}(${LIVE_ITEM_TIMES[i]})${C_RESET}"
         ;;
       failed)
         icon="${C_RED}[✗]${C_RESET}"
         name_col="${C_RED}${LIVE_ITEM_NAMES[i]}${C_RESET}"
-        plain_badge="failed · ${LIVE_ITEM_DETAILS[i]}"
+        plain_badge="${lbl_failed} · ${LIVE_ITEM_DETAILS[i]}"
         badge="${C_RED}${plain_badge}${C_RESET}"
         right_info="${C_DIM}(${LIVE_ITEM_TIMES[i]})${C_RESET}"
         ;;
@@ -168,7 +175,7 @@ live_board_draw() {
   done
 
   if ((end_row < LIVE_ITEMS_TOTAL)); then
-    printf '\033[2K  %s↓ %d remaining item(s)%s\n' "$C_DIM" "$((LIVE_ITEMS_TOTAL - end_row))" "$C_RESET"
+    printf '\033[2K  %s%s%s\n' "$C_DIM" "$(i18n_t ui.live.remaining '↓ {0} remaining item(s)' "$((LIVE_ITEMS_TOTAL - end_row))")" "$C_RESET"
     LIVE_BOARD_DRAWN_LINES=$((LIVE_BOARD_DRAWN_LINES + 1))
   fi
 
@@ -176,14 +183,14 @@ live_board_draw() {
   if [[ -n $LIVE_BOARD_FOOTER_NOTE ]]; then
     printf '  %s%s %s%s\n' "$C_BLUE_BOLD" "$spin" "$LIVE_BOARD_FOOTER_NOTE" "$C_RESET"
   elif [[ -n $cur_name ]]; then
-    printf '  %sProgress: %d/%d installed%s · %s%d failed%s · %sactive: %s%s\n' \
-      "$C_CYAN_BOLD" "$done_count" "$LIVE_ITEMS_TOTAL" "$C_RESET" \
-      "$C_DIM" "$fail_count" "$C_RESET" \
-      "$C_CYAN" "$cur_name" "$C_RESET"
+    printf '  %s%s%s · %s%s%s · %s%s%s\n' \
+      "$C_CYAN_BOLD" "$(i18n_t ui.live.progress 'Progress: {0}/{1} installed' "$done_count" "$LIVE_ITEMS_TOTAL")" "$C_RESET" \
+      "$C_DIM" "$(i18n_t ui.live.failed_count '{0} failed' "$fail_count")" "$C_RESET" \
+      "$C_CYAN" "$(i18n_t ui.live.active 'active: {0}' "$cur_name")" "$C_RESET"
   else
-    printf '  %sCompleted: %d/%d installed%s · %s%d failed%s\n' \
-      "$C_GREEN" "$done_count" "$LIVE_ITEMS_TOTAL" "$C_RESET" \
-      "$C_DIM" "$fail_count" "$C_RESET"
+    printf '  %s%s%s · %s%s%s\n' \
+      "$C_GREEN" "$(i18n_t ui.live.completed 'Completed: {0}/{1} installed' "$done_count" "$LIVE_ITEMS_TOTAL")" "$C_RESET" \
+      "$C_DIM" "$(i18n_t ui.live.failed_count '{0} failed' "$fail_count")" "$C_RESET"
   fi
   LIVE_BOARD_DRAWN_LINES=$((LIVE_BOARD_DRAWN_LINES + 1))
 }

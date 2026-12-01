@@ -4,8 +4,8 @@ set -euo pipefail
 usage() {
   cat <<EOF
 Usage:
-  $0 [setup] [--profile <role_or_profile[,...]>]... [--only <id,...>] [--personalize <key,...|all>] [--mirror <tuna|ustc|aliyun>]
-  $0 <plan|apply|check> [--profile <role_or_profile[,...]>]... [--only <id,...>] [--personalize <key,...|all>] [--mirror <tuna|ustc|aliyun>] [--packages-only] [--yes]
+  $0 [setup] [--profile <role_or_profile[,...]>]... [--only <id,...>] [--personalize <key,...|all>] [--lang <en|zh-CN|zh-TW>] [--mirror <tuna|ustc|aliyun>]
+  $0 <plan|apply|check> [--profile <role_or_profile[,...]>]... [--only <id,...>] [--personalize <key,...|all>] [--lang <en|zh-CN|zh-TW>] [--mirror <tuna|ustc|aliyun>] [--packages-only] [--yes]
 EOF
 }
 
@@ -36,6 +36,7 @@ source "$root/lib/adapters/gh_release.sh"
 source "$root/lib/adapters/git_repo.sh"
 source "$root/lib/adapters/dotfiles.sh"
 source "$root/lib/adapters/personalization.sh"
+source "$root/lib/ui/i18n.sh"
 source "$root/lib/ui/theme.sh"
 source "$root/lib/ui/tui.sh"
 source "$root/lib/ui/live_board.sh"
@@ -65,6 +66,7 @@ app_source=auto
 packages_only=false
 apt_mirror=''
 auto_yes=false
+cli_lang=''
 
 add_profile() {
   local raw=$1 tok p
@@ -107,6 +109,11 @@ while (($#)); do
       fi
       shift 2
       ;;
+    --lang)
+      [[ -n ${2:-} ]] || die '--lang requires a language code (en, zh-CN, or zh-TW)'
+      cli_lang=$2
+      shift 2
+      ;;
     --mirror)
       case ${2:-} in
         tuna|ustc|aliyun) apt_mirror=$2 ;;
@@ -140,6 +147,8 @@ done
 
 export GENESIS_APT_MIRROR="$apt_mirror"
 export GENESIS_AUTO_YES="$auto_yes"
+
+i18n_init "$root" linux "$cli_lang" || die "unsupported language '$cli_lang' (expected: en, zh-CN, zh-TW)"
 
 if [[ $action == setup ]]; then
   if [[ -n $apt_mirror ]]; then

@@ -18,6 +18,7 @@ param(
     [string[]]$Only = @(),
     [string[]]$Personalize = @(),
     [string]$AppSource = '',
+    [string]$Lang = '',
     [switch]$ConfigureShell,
     [switch]$UpgradeSkills
 )
@@ -303,6 +304,7 @@ if ($PackageProfile.Count -gt 0) { $forwardParams['PackageProfile'] = $PackagePr
 if ($Only.Count -gt 0) { $forwardParams['Only'] = $Only }
 if ($Personalize.Count -gt 0) { $forwardParams['Personalize'] = $Personalize }
 if ($AppSource) { $forwardParams['AppSource'] = $AppSource }
+if ($Lang) { $forwardParams['Lang'] = $Lang }
 if ($ConfigureShell.IsPresent) { $forwardParams['ConfigureShell'] = $true }
 if ($UpgradeSkills.IsPresent) { $forwardParams['UpgradeSkills'] = $true }
 

@@ -1,0 +1,291 @@
+# GENESIS Localization Dictionary — English (Canonical Fallback)
+# Format: key=value (UTF-8, no quotes, placeholders use {0}, {1}, ...)
+
+# --- Language Metadata ---
+lang.code=en
+lang.name=English
+lang.badge=EN
+lang.switch_hint=中文
+
+# --- Preflight & Banners ---
+ui.banner.macos=GENESIS macOS Interactive Setup
+ui.banner.linux=GENESIS Linux Interactive Setup (Ubuntu / Debian SBC)
+ui.banner.windows=GENESIS Windows Interactive Setup
+ui.preflight.ready=ready
+ui.preflight.not_installed=not installed
+ui.preflight.will_auto_install=(will auto-install)
+ui.preflight.not_detected=not detected
+ui.preflight.installed_with_brew=(installed with Homebrew)
+ui.preflight.not_available=not available
+ui.preflight.not_configured=not configured
+ui.preflight.unknown=unknown
+ui.preflight.low_ram_hint=low-RAM SBC: recommend base + sbc + zram
+ui.preflight.lang_label=Language:
+
+# --- Stage 0: Prerequisites ---
+ui.stage.prereq=0. Required Prerequisites
+ui.prereq.brew_required=Homebrew is required for automatic installation of software and dependent tools.
+ui.prereq.clt_note=Xcode Command Line Tools will also be installed automatically by Homebrew.
+ui.prereq.install_brew_prompt=Install Homebrew now?
+ui.prereq.brew_skipped=Skipped Homebrew installation (automatic packages will remain unavailable).
+ui.prereq.winget_required=WinGet is required for automatic installation of software and dependent tools.
+ui.prereq.install_winget_prompt=Install WinGet now?
+ui.prereq.winget_skipped=Skipped WinGet installation (WinGet packages will remain unavailable).
+
+# --- Role Preset Stage ---
+ui.stage.role_preset=Role Preset (pre-selects items; you can freely customize every stage)
+ui.role.preselected=Role / profile pre-selected:
+ui.role.toggle_hint=(all items remain visible — toggle freely with Space)
+ui.role.footer_label=Role preset: {0}
+
+# --- Wizard Stages ---
+ui.stage.auto.macos=1. Automatic installation (versions from this Mac)
+ui.stage.auto.linux=1. Automatic installation (APT & GitHub Releases)
+ui.stage.auto.windows=1. Automatic installation (WinGet, .NET Global Tools & AI Skills)
+ui.stage.official=2. Official downloads (finish installation yourself)
+ui.stage.personalize.macos=3. Tool & System Personalization (existing files are never overwritten)
+ui.stage.personalize.linux=2. Tool & SBC System Personalization (existing files are never overwritten)
+ui.stage.personalize.windows=3. Tool & System Personalization (existing files are never overwritten)
+ui.stage.upgrade_skills=Upgrading installed global AI Agent Skills
+
+# --- Official Method Tags ---
+ui.method.official_dmg=Official DMG
+ui.method.official_installer=Official Installer
+ui.method.official_page=Official Download Page
+
+# --- Status Badges ---
+ui.badge.installed=installed
+ui.badge.not_installed=not installed
+ui.badge.selected=selected
+ui.badge.update_available=update available
+ui.badge.unavailable=unavailable: {0}
+ui.badge.template=GENESIS template
+ui.badge.preserved=existing file preserved
+ui.badge.queued=queued
+ui.badge.failed=failed
+ui.badge.required=required
+
+# --- TUI Controls & Hints ---
+ui.tui.selected_count=Selected: {0}/{1}
+ui.tui.hint_multi=↑/↓ move · Space toggle · g group · a all · l 中文 · Enter confirm · q quit
+ui.tui.hint_single=↑/↓ move · l 中文 · Enter select · q quit
+ui.tui.more_above=↑ {0} more above
+ui.tui.more_below=↓ {0} more below
+ui.tui.all_installed=All available items in this section are already installed.
+ui.tui.setup_stopped=Setup stopped.
+ui.tui.enter_yn=Please enter y or n.
+ui.tui.input_ended=input ended; setup stopped.
+
+# --- Wizard Confirmations & Messages ---
+ui.wizard.selected_auto=Selected for automatic installation:
+ui.wizard.auto_added_prereqs=Auto-added required prerequisites:
+ui.wizard.confirm_auto=Install these {0} item(s) automatically?
+ui.wizard.selected_official=Selected official downloads:
+ui.wizard.confirm_official=Open official installers or download pages for these {0} item(s)?
+ui.wizard.selected_config=Selected configuration items:
+ui.wizard.confirm_config_create=Create these {0} missing configuration item(s)?
+ui.wizard.confirm_config_apply=Apply these {0} configuration item(s)?
+ui.wizard.git_saved=Saved local Git identity to ~/.gitconfig.local.
+ui.wizard.git_skipped=Skipped local Git identity (name or email was empty).
+
+# --- Summary ---
+ui.summary.title=Setup Summary
+ui.summary.installed_auto=Installed automatically:
+ui.summary.official_opened=Official downloads opened:
+ui.summary.official_hint_macos=(Finish installing opened apps, then run "./macos/bootstrap.sh check" to verify.)
+ui.summary.official_hint_windows=(Finish installing opened apps, then run ".\windows\Setup.ps1 -Action Check" to verify.)
+ui.summary.personalization=Personalization & config:
+ui.summary.failed=Failed items: {0}
+ui.summary.configured_n=configured {0} item(s)
+ui.summary.preserved=preserved / unchanged
+
+# --- Live Board ---
+ui.live.title=Installing {0} selected item(s) — live status
+ui.live.earlier=↑ {0} earlier item(s)
+ui.live.remaining=↓ {0} remaining item(s)
+ui.live.progress=Progress: {0}/{1} installed
+ui.live.completed=Completed: {0}/{1} installed
+ui.live.failed_count={0} failed
+ui.live.active=active: {0}
+ui.live.starting=starting...
+ui.live.installing=installing...
+ui.live.password_wait=waiting for macOS password
+ui.live.password_hint=enter sudo password below
+ui.live.syncing_elapsed=Syncing package index... ({0}s, auto-skip at {1}s)
+
+# --- CLI Presenter ---
+ui.presenter.installed=Installed:
+ui.presenter.missing=Missing:
+ui.presenter.outdated=Outdated:
+ui.presenter.created=Created:
+ui.presenter.updated=Updated:
+ui.presenter.skipped=Skipped:
+ui.presenter.prereq_added=Auto-added prerequisite:
+ui.presenter.bootstrap_start=Installing required prerequisite: {0}...
+ui.presenter.bootstrap_done={0} is ready.
+ui.presenter.bootstrap_failed=Failed to install required prerequisite: {0}.
+ui.presenter.sync_index=Syncing {0} index to ensure latest package versions...
+ui.presenter.sync_index_linux=Syncing {0} package index...
+ui.presenter.installing_step=[{0}/{1}] Installing {2}
+ui.presenter.step_done=[{0}/{1}] {2} installed ({3}, {4}).
+ui.presenter.step_failed=[{0}/{1}] {2} failed ({3}) — continuing with remaining items.
+ui.presenter.installer_opened=Opened installer for {0}: {1}
+ui.presenter.installer_launched=Launched installer for {0}: {1}
+ui.presenter.installer_cleanup=Finish installing {0}, unmount/close the installer if needed, then delete {1} when done.
+ui.presenter.website_opened=Opened official download page for {0}: {1}
+ui.presenter.website_guide=Manual install guide for {0}: {1}
+ui.presenter.missing_plan_note=(will create from template; existing files are never overwritten)
+ui.presenter.outdated_plan_note=(will update GENESIS-managed config; user dotfiles preserved)
+ui.presenter.preserved_note=existing file preserved · never overwritten
+
+# --- Group Display Labels ---
+ui.group.base=base
+ui.group.dotnet=dotnet
+ui.group.ai=ai
+ui.group.ai-skills=ai-skills
+ui.group.dev=dev
+ui.group.personal=personal
+ui.group.shell=shell
+ui.group.sbc=sbc
+ui.group.runtime=runtime
+ui.group.runtime_low_ram=runtime · low-RAM warning
+ui.group.dotfiles=dotfiles
+ui.group.git=git
+ui.group.shell_runtime=shell & runtime
+ui.group.shell_terminal=shell & terminal
+ui.group.editor_system=editor & system
+ui.group.sbc_system=sbc system
+
+# --- Role Presets ---
+role.custom.title=Custom (Manual)
+role.custom.desc=No pre-selection; freely pick any software, AI skills, or configs
+role.fullstack.desc=Full-stack (.NET + Node/pnpm + DB/API + AI agents & core skills)
+role.dotnet.desc=.NET backend & desktop (.NET stack + DB/API/diff tools + AI skills)
+role.windows.dotnet.desc=.NET backend & desktop (.NET SDK / Visual Studio / tools + diff + AI skills)
+role.frontend.desc=Modern frontend & web (Node/pnpm + editors/browser + web skills)
+role.ai-creator.desc=AI & multimodal creator (AI workbenches + FFmpeg/yt-dlp + all 8 skills)
+role.minimal.desc=Minimal CLI essentials (Git + ripgrep + high-frequency terminal tools)
+role.linux.minimal.desc=Minimal CLI essentials (15 lightweight CLI tools + Bash/Git/tmux)
+role.sbc.desc=Low-RAM SBC / Pi / 410c (base CLI + serial/GPIO/network + zram & mDNS)
+role.server.desc=Linux server & containers (build tools + mise/uv/gh + Docker/.NET/Node)
+role.iot-edge.desc=IoT edge gateway (SBC hardware tools + Docker/runtimes + zero-conf mDNS)
+
+# --- Software Catalog Descriptions (Shared across macOS / Windows / Linux) ---
+item.chezmoi.desc=Cross-machine dotfiles and configuration state manager
+item.git.desc=Distributed version control system
+item.ripgrep.desc=Blazing-fast regex full-text code search CLI
+item.dotnet-sdk.desc=Cross-platform .NET SDK compiler and runtime
+item.linux.dotnet-sdk.desc=Cross-platform .NET ARM64 compiler & runtime (Pi recommended)
+item.visualstudio.desc=Windows professional .NET IDE, debugger & profiler
+item.ilspy.desc=Open-source .NET assembly and NuGet decompiler
+item.dotnet-ef.desc=Entity Framework Core migrations & scaffolding CLI
+item.dotnet-outdated.desc=Scan and upgrade outdated NuGet packages in solutions
+item.dotnet-counters.desc=Real-time .NET CPU, GC & thread-pool monitor
+item.dotnet-trace.desc=.NET runtime performance trace & flamegraph collector
+item.dotnet-dump.desc=.NET process memory dump & leak analyzer
+item.copilot-cli.desc=Terminal-native GitHub Copilot coding agent
+item.cursor.desc=AI-native code editor
+item.cursor-cli.desc=Cursor CLI coding agent (cursor-agent)
+item.deepseek-harness.desc=Pluggable AI Agent desktop workbench
+item.bionic.desc=Local & open-source model AI Agent desktop app by LM Studio
+item.ambitious-ai.desc=Reframe & execute complex tasks across depth, altitude & range
+item.drawio-skill.desc=Generate, review & export editable .drawio diagrams
+item.ffmpeg-skill.desc=Local FFmpeg video/audio editing, captions & platform export
+item.find-skills.desc=Discover and install Agent Skills from the open ecosystem
+item.i-have-adhd.desc=ADHD-friendly action-first, step-numbered output mode
+item.last30days.desc=Research and summarize latest trends from the last 30 days
+item.modern-web-guidance.desc=Modern HTML/CSS and client-side JS best practices guide
+item.openmotion.desc=Create and edit video projects with OpenMotion Cloud Studio
+item.mise.desc=Polyglot runtime & environment version manager
+item.linux.mise.desc=Polyglot runtime & env manager (prebuilt single binary)
+item.node.desc=Frontend tooling & JavaScript server runtime
+item.nodejs.desc=JavaScript server runtime (or install newer via mise)
+item.pnpm.desc=Fast, disk-efficient modern frontend & monorepo package manager
+item.vscode.desc=Lightweight, versatile primary code editor
+item.orbstack.desc=Fast, low-memory macOS containers & Linux VMs
+item.dbeaver.desc=Free cross-platform multi-database GUI client
+item.bruno.desc=Local-first, Git-friendly open-source API client
+item.gh.desc=Manage PRs, Issues & GitHub Actions from the terminal
+item.linux.gh.desc=Manage PRs, Issues & download Releases from the terminal
+item.iterm2.desc=Feature-rich modern macOS terminal emulator
+item.windows-terminal.desc=Modern GPU-accelerated tabbed & split Windows terminal
+item.nerd-font.desc=Programming monospace font with terminal icons & ligatures
+item.pwsh.desc=Cross-platform modern PowerShell shell & scripting runtime
+item.beyond-compare.desc=Powerful folder sync & 3-way code diff/merge tool
+item.ffmpeg.desc=All-in-one audio/video transcoding, editing & streaming CLI
+item.yt-dlp.desc=CLI online video, audio & subtitle downloader
+item.jq.desc=Command-line JSON parser, filter & formatter
+item.fzf.desc=Interactive fuzzy finder for shell history & files
+item.linux.fzf.desc=Interactive fuzzy finder for history & files (prebuilt latest)
+item.fd.desc=Fast, user-friendly highlighted alternative to find
+item.linux.fd.desc=Fast highlighted file finder (fdfind -> fd)
+item.bat.desc=Enhanced cat with syntax highlighting, line numbers & Git diff
+item.linux.bat.desc=Syntax-highlighted cat with line numbers (batcat -> bat)
+item.1password.desc=Cross-platform password, Passkey & SSH key manager
+item.rectangle.desc=macOS keyboard shortcut window snapping & layout manager
+item.powertoys.desc=Microsoft window tiling, launcher & Windows power utilities
+item.chrome.desc=Primary web browser & frontend DevTools
+item.netease-music.name=NetEase Cloud Music
+item.netease-music.desc=Online music streaming & playlist desktop client
+item.oh-my-zsh.desc=Zsh framework for plugins, completions & themes
+
+# --- Linux & SBC Specific Software ---
+item.curl.desc=Command-line HTTP/HTTPS data transfer tool
+item.wget.desc=Command-line downloader with resume support
+item.ca-certificates.desc=System root CA certificates for HTTPS & package verification
+item.tmux.desc=Terminal multiplexer keeping SSH sessions alive
+item.vim.desc=Lightweight, reliable terminal text editor
+item.tree.desc=Recursive directory tree visualizer
+item.rsync.desc=Fast incremental file sync between SBC and host
+item.htop.desc=Interactive CPU, memory & process monitor
+item.ncdu.desc=Interactive disk usage analyzer (essential for 8GB eMMC)
+item.picocom.desc=Minimal serial terminal debugger (UART / USB-TTL)
+item.usbutils.desc=USB device enumeration & troubleshooting tools (lsusb)
+item.i2c-tools.desc=I2C bus scanner & register debugging tools (i2cdetect)
+item.gpiod.desc=Modern Linux GPIO CLI tools (gpiodetect/gpioset)
+item.openssh-server.desc=SSH remote login & secure transfer daemon
+item.avahi-daemon.desc=LAN zero-config mDNS hostname discovery (<hostname>.local)
+item.iproute2.desc=Modern Linux network interface & routing tools (ip/ss)
+item.dnsutils.desc=DNS resolution & connectivity diagnostics (dig/nslookup)
+item.iperf3.desc=Ethernet & Wi-Fi network throughput benchmark tool
+item.ethtool.desc=Ethernet link speed & NIC diagnostics tool
+item.tcpdump.desc=Command-line network packet capture & protocol analyzer
+item.zram-tools.desc=Compressed RAM swap (strongly recommended for 1GB RAM SBCs)
+item.uv.desc=Ultra-fast, low-memory Python package & venv manager
+item.python3-venv.desc=Python 3 standard virtual environment support
+item.build-essential.desc=GCC/G++/Make C/C++ build toolchain (~200MB)
+item.docker.desc=Container runtime (recommended for Pi; use caution on 1GB 410c)
+item.docker-compose.desc=Docker multi-container orchestration plugin
+item.zsh.desc=Optional modern interactive shell
+item.starship.desc=Fast, lightweight cross-shell prompt (single binary)
+
+# --- Personalization & Config Descriptions ---
+cfg.zshrc.desc=Zsh startup & Oh My Zsh loader template
+cfg.gitconfig.desc=Default branch & ~/.gitconfig.local include template
+cfg.git_identity.desc=Write local commit identity to ~/.gitconfig.local
+cfg.profile.desc=PowerShell startup & ~/.dotnet/tools PATH template
+cfg.cli_shims.desc=Link Debian/Ubuntu batcat->bat, fdfind->fd & add ~/.local/bin
+cfg.gitignore_global.desc=Globally ignore OS junk (.DS_Store/Thumbs.db), IDE & local env files
+cfg.git_aliases.desc=Pro Git classic aliases (co/br/ci/st/unstage/last) & shortcuts
+cfg.git_workflow.desc=Default main branch, pull rebase+autoStash & push autoSetupRemote
+cfg.git_bc.desc=Configure Beyond Compare as Git default GUI diff/merge tool
+cfg.omz_plugins.desc=Install & enable zsh-autosuggestions and zsh-syntax-highlighting
+cfg.zsh_history.desc=50k deduplicated shared history + ignore space-prefixed secrets
+cfg.zsh_fzf_aliases.desc=Wire Ctrl+R/Ctrl+T fuzzy preview with bat + ll/la/../... aliases
+cfg.dotnet_env.desc=Disable .NET telemetry/nologo & add ~/.dotnet/tools to PATH
+cfg.dotnet_dev_certs.desc=Generate and trust local ASP.NET Core HTTPS dev certificate
+cfg.mise_pnpm.desc=Auto-activate mise in Zsh & add pn/pnx shortcuts
+cfg.editor_exts.desc=Install core VS Code/Cursor extensions (C# Dev Kit, ESLint, Prettier, GitLens)
+cfg.macos_defaults.desc=Finder extensions/path/status bar, no external .DS_Store, fast KeyRepeat
+cfg.ps_readline.desc=Enable PSReadLine prediction, arrow history search & Tab MenuComplete
+cfg.ps_history.desc=50k deduplicated history + ignore space-prefixed secret commands
+cfg.ps_fzf_aliases.desc=Configure fd search, bat preview & ll/la/../... navigation helpers
+cfg.pnpm_shortcuts.desc=Add pn and pnx frontend package manager shortcut functions
+cfg.windows_dev_prefs.desc=Show file extensions/hidden files, enable LongPaths & Dev Mode
+cfg.bash_history.desc=50k deduplicated history + ignore space-prefixed secret commands
+cfg.bash_fzf_aliases.desc=Wire Ctrl+R/Ctrl+T fuzzy preview with bat + ll/la/../... aliases
+cfg.tmux_config.desc=Enable mouse scroll, 256-color & 20k scrollback (never overwrites)
+cfg.mise_shell.desc=Auto-activate mise polyglot runtimes in Bash
+cfg.starship_prompt.desc=Enable lightweight Starship prompt in Bash/Zsh
+cfg.zram_swap.desc=Configure lz4 50% compressed RAM swap (recommended for 410c)
+cfg.avahi_mdns.desc=Enable avahi-daemon & SSH at boot for <hostname>.local LAN access

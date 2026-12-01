@@ -4,8 +4,8 @@ set -euo pipefail
 usage() {
   cat <<EOF
 Usage:
-  $0 [setup] [--profile <role_or_profile,...>]... [--only <id,...>] [--personalize <key,...|all>] [--oh-my-zsh] [--upgrade-skills]
-  $0 <plan|apply|check> [--profile <role_or_profile,...>]... [--only <id,...>] [--personalize <key,...|all>] [--app-source <brew|official>] [--oh-my-zsh] [--packages-only] [--upgrade-skills]
+  $0 [setup] [--profile <role_or_profile,...>]... [--only <id,...>] [--personalize <key,...|all>] [--lang <en|zh-CN|zh-TW>] [--oh-my-zsh] [--upgrade-skills]
+  $0 <plan|apply|check> [--profile <role_or_profile,...>]... [--only <id,...>] [--personalize <key,...|all>] [--lang <en|zh-CN|zh-TW>] [--app-source <brew|official>] [--oh-my-zsh] [--packages-only] [--upgrade-skills]
 EOF
 }
 
@@ -37,6 +37,7 @@ source "$root/lib/adapters/agent_skill.sh"
 source "$root/lib/adapters/git_repo.sh"
 source "$root/lib/adapters/dotfiles.sh"
 source "$root/lib/adapters/personalization.sh"
+source "$root/lib/ui/i18n.sh"
 source "$root/lib/ui/theme.sh"
 source "$root/lib/ui/tui.sh"
 source "$root/lib/ui/live_board.sh"
@@ -67,6 +68,7 @@ personalize_keys=''
 app_source=brew
 packages_only=false
 upgrade_skills=false
+cli_lang=''
 
 add_profile() {
   local raw=$1 tok p
@@ -109,6 +111,11 @@ while (($#)); do
       fi
       shift 2
       ;;
+    --lang)
+      [[ -n ${2:-} ]] || die '--lang requires a language code (en, zh-CN, or zh-TW)'
+      cli_lang=$2
+      shift 2
+      ;;
     --app-source)
       case ${2:-} in
         brew|official) app_source=$2 ;;
@@ -136,6 +143,8 @@ while (($#)); do
       ;;
   esac
 done
+
+i18n_init "$root" macos "$cli_lang" || die "unsupported language '$cli_lang' (expected: en, zh-CN, zh-TW)"
 
 if [[ $action == setup ]]; then
   ui_run_wizard "$root" "$only_ids" "$personalize_keys" "$upgrade_skills" ${explicit_profiles[@]+"${explicit_profiles[@]}"}

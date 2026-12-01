@@ -1,0 +1,291 @@
+# GENESIS Localization Dictionary — Simplified Chinese (简体中文)
+# Format: key=value (UTF-8, no quotes, placeholders use {0}, {1}, ...)
+
+# --- Language Metadata ---
+lang.code=zh-CN
+lang.name=简体中文
+lang.badge=简体中文
+lang.switch_hint=繁/EN
+
+# --- Preflight & Banners ---
+ui.banner.macos=GENESIS macOS 交互式安装向导
+ui.banner.linux=GENESIS Linux 交互式安装向导 (Ubuntu / Debian 开发板)
+ui.banner.windows=GENESIS Windows 交互式安装向导
+ui.preflight.ready=已就绪
+ui.preflight.not_installed=未安装
+ui.preflight.will_auto_install=（将自动安装）
+ui.preflight.not_detected=未检测到
+ui.preflight.installed_with_brew=（将随 Homebrew 自动安装）
+ui.preflight.not_available=不可用
+ui.preflight.not_configured=未配置
+ui.preflight.unknown=未知
+ui.preflight.low_ram_hint=低内存开发板：推荐 base + sbc + zram
+ui.preflight.lang_label=界面语言:
+
+# --- Stage 0: Prerequisites ---
+ui.stage.prereq=0. 必要前置依赖
+ui.prereq.brew_required=自动安装软件及依赖工具需要先安装 Homebrew。
+ui.prereq.clt_note=Homebrew 将同时自动安装 Xcode Command Line Tools。
+ui.prereq.install_brew_prompt=现在安装 Homebrew？
+ui.prereq.brew_skipped=已跳过 Homebrew 安装（自动安装类软件将暂不可用）。
+ui.prereq.winget_required=自动安装软件及依赖工具需要先安装 WinGet。
+ui.prereq.install_winget_prompt=现在安装 WinGet？
+ui.prereq.winget_skipped=已跳过 WinGet 安装（WinGet 软件包将暂不可用）。
+
+# --- Role Preset Stage ---
+ui.stage.role_preset=角色预设（仅作初始预勾选，后续每个阶段仍可自由增删）
+ui.role.preselected=已预选角色 / 分组:
+ui.role.toggle_hint=（完整列表均可见，随时按空格自由勾选/取消）
+ui.role.footer_label=当前预设: {0}
+
+# --- Wizard Stages ---
+ui.stage.auto.macos=1. 自动安装（已实时检测本机已装版本）
+ui.stage.auto.linux=1. 自动安装（APT 与 GitHub Releases）
+ui.stage.auto.windows=1. 自动安装（WinGet、.NET 全局工具与 AI Skills）
+ui.stage.official=2. 官方安装包 / 下载页（需手动完成安装）
+ui.stage.personalize.macos=3. 工具与系统个性化配置（绝不覆盖已有文件）
+ui.stage.personalize.linux=2. 工具与开发板系统个性化配置（绝不覆盖已有文件）
+ui.stage.personalize.windows=3. 工具与系统个性化配置（绝不覆盖已有文件）
+ui.stage.upgrade_skills=正在升级已安装的全局 AI Agent Skills
+
+# --- Official Method Tags ---
+ui.method.official_dmg=官方 DMG
+ui.method.official_installer=官方安装包
+ui.method.official_page=官方下载页
+
+# --- Status Badges ---
+ui.badge.installed=已安装
+ui.badge.not_installed=未安装
+ui.badge.selected=已选择
+ui.badge.update_available=可更新
+ui.badge.unavailable=不可用: {0}
+ui.badge.template=GENESIS 模板
+ui.badge.preserved=已保留原有配置
+ui.badge.queued=排队中
+ui.badge.failed=失败
+ui.badge.required=前置依赖
+
+# --- TUI Controls & Hints ---
+ui.tui.selected_count=已选: {0}/{1}
+ui.tui.hint_multi=↑/↓ 移动 · 空格 勾选 · g 整组 · a 全选 · l 繁/EN · 回车 确认 · q 退出
+ui.tui.hint_single=↑/↓ 移动 · l 繁/EN · 回车 选择 · q 退出
+ui.tui.more_above=↑ 上方还有 {0} 项
+ui.tui.more_below=↓ 下方还有 {0} 项
+ui.tui.all_installed=当前分组中所有可用项均已安装。
+ui.tui.setup_stopped=已退出安装向导。
+ui.tui.enter_yn=请输入 y 或 n。
+ui.tui.input_ended=输入已结束，安装已中止。
+
+# --- Wizard Confirmations & Messages ---
+ui.wizard.selected_auto=已选择自动安装以下项目：
+ui.wizard.auto_added_prereqs=已自动补充所需前置依赖：
+ui.wizard.confirm_auto=确认自动安装这 {0} 项？
+ui.wizard.selected_official=已选择官方下载项：
+ui.wizard.confirm_official=确认为这 {0} 项打开官方安装包或下载页？
+ui.wizard.selected_config=已选择配置项：
+ui.wizard.confirm_config_create=确认创建/应用这 {0} 项配置？
+ui.wizard.confirm_config_apply=确认应用这 {0} 项配置？
+ui.wizard.git_saved=已将本机 Git 身份写入 ~/.gitconfig.local。
+ui.wizard.git_skipped=已跳过本机 Git 身份配置（姓名或邮箱为空）。
+
+# --- Summary ---
+ui.summary.title=安装汇总报告
+ui.summary.installed_auto=已自动安装:
+ui.summary.official_opened=已打开官方下载:
+ui.summary.official_hint_macos=（完成上述应用安装后，可运行 "./macos/bootstrap.sh check" 进行核验。）
+ui.summary.official_hint_windows=（完成上述应用安装后，可运行 ".\windows\Setup.ps1 -Action Check" 进行核验。）
+ui.summary.personalization=个性化与系统配置:
+ui.summary.failed=失败项: {0}
+ui.summary.configured_n=已配置 {0} 项
+ui.summary.preserved=保留原有状态 / 未变更
+
+# --- Live Board ---
+ui.live.title=正在安装已选的 {0} 项 — 实时进度看板
+ui.live.earlier=↑ 上方已完成 {0} 项
+ui.live.remaining=↓ 下方还有 {0} 项
+ui.live.progress=进度: {0}/{1} 已安装
+ui.live.completed=完成: {0}/{1} 已安装
+ui.live.failed_count={0} 失败
+ui.live.active=当前: {0}
+ui.live.starting=启动中...
+ui.live.installing=安装中...
+ui.live.password_wait=等待输入 macOS 管理员密码
+ui.live.password_hint=请在下方输入 sudo 密码
+ui.live.syncing_elapsed=正在同步软件索引...（{0}s，超过 {1}s 自动跳过）
+
+# --- CLI Presenter ---
+ui.presenter.installed=已安装:
+ui.presenter.missing=未安装:
+ui.presenter.outdated=可更新:
+ui.presenter.created=已创建:
+ui.presenter.updated=已更新:
+ui.presenter.skipped=已跳过:
+ui.presenter.prereq_added=已自动补充前置依赖:
+ui.presenter.bootstrap_start=正在安装必要前置依赖: {0}...
+ui.presenter.bootstrap_done={0} 已就绪。
+ui.presenter.bootstrap_failed=安装前置依赖失败: {0}。
+ui.presenter.sync_index=正在同步 {0} 软件索引以确保最新版本...
+ui.presenter.sync_index_linux=正在同步 {0} 软件源索引...
+ui.presenter.installing_step=[{0}/{1}] 正在安装 {2}
+ui.presenter.step_done=[{0}/{1}] {2} 安装完成（{3}，{4}）。
+ui.presenter.step_failed=[{0}/{1}] {2} 安装失败（{3}）— 将继续处理剩余项目。
+ui.presenter.installer_opened=已打开 {0} 安装包: {1}
+ui.presenter.installer_launched=已启动 {0} 安装程序: {1}
+ui.presenter.installer_cleanup=请完成 {0} 的安装，按需推出镜像后删除临时文件 {1}。
+ui.presenter.website_opened=已打开 {0} 官方下载页: {1}
+ui.presenter.website_guide={0} 手动安装指引: {1}
+ui.presenter.missing_plan_note=（将按模板创建，绝不覆盖已有文件）
+ui.presenter.outdated_plan_note=（将更新 GENESIS 托管配置，保留用户原有 dotfiles）
+ui.presenter.preserved_note=已保留原有文件 · 绝不覆盖
+
+# --- Group Display Labels ---
+ui.group.base=base · 基础工具
+ui.group.dotnet=dotnet · .NET 生态
+ui.group.ai=ai · AI 编程与工作台
+ui.group.ai-skills=ai-skills · 全局 AI Skills
+ui.group.dev=dev · 研发与效率工具
+ui.group.personal=personal · 个人常用应用
+ui.group.shell=shell · 终端框架
+ui.group.sbc=sbc · 开发板硬件与网络
+ui.group.runtime=runtime · 容器与运行时
+ui.group.runtime_low_ram=runtime · 低内存慎选
+ui.group.dotfiles=dotfiles · 基础配置
+ui.group.git=git · Git 效率配置
+ui.group.shell_runtime=shell & runtime · 终端与运行时
+ui.group.shell_terminal=shell & terminal · 终端增强
+ui.group.editor_system=editor & system · 编辑器与系统
+ui.group.sbc_system=sbc system · 开发板系统调优
+
+# --- Role Presets ---
+role.custom.title=Custom（手动自选）
+role.custom.desc=不预勾选，在完整软件与 AI Skills 列表中按需自由选择
+role.fullstack.desc=全栈研发（.NET + 前端 Node/pnpm + 容器数据库 + AI 智能体与核心研发 Skills）
+role.dotnet.desc=.NET 后端与桌面研发（.NET 全家桶 + 数据库/API/对比工具 + AI 架构 Skills）
+role.windows.dotnet.desc=.NET 后端与桌面研发（.NET SDK / Visual Studio / 全局工具 + 对比调试 + 架构 Skills）
+role.frontend.desc=现代前端与 Web 研发（Node.js/pnpm + 编辑器与浏览器 + Web 最佳实践 Skills）
+role.ai-creator.desc=AI 智能体与多模态创作者（AI 工作台全家桶 + FFmpeg/yt-dlp + 全部 8 个全局 AI Skills）
+role.minimal.desc=极简命令行基础环境（Git + ripgrep + 终端高频效率工具）
+role.linux.minimal.desc=极简命令行基础环境（15 款轻量 CLI 必备工具 + Bash/Git/tmux 非破坏性配置）
+role.sbc.desc=低内存单板机 / 树莓派 / 410c（基础 CLI + 硬件串口网络排障 + zram 防 OOM 与 mDNS）
+role.server.desc=Linux 服务端与容器研发（编译链 + mise/uv/gh + Docker/.NET/Node + Shell 增强）
+role.iot-edge.desc=边缘智能网关（SBC 硬件外设接口 + Docker/运行时 + 局域网零配置运维）
+
+# --- Software Catalog Descriptions ---
+item.chezmoi.desc=跨机器点文件与配置文件状态管理工具
+item.git.desc=分布式版本控制系统
+item.ripgrep.desc=极速代码全文正则搜索命令行工具
+item.dotnet-sdk.desc=跨平台 .NET 核心编译与运行时
+item.linux.dotnet-sdk.desc=跨平台 .NET ARM64 编译与运行时（树莓派推荐）
+item.visualstudio.desc=Windows 专业级 .NET 调试、性能剖析与桌面开发 IDE
+item.ilspy.desc=开源 .NET 程序集与 NuGet 包反编译查看器
+item.dotnet-ef.desc=Entity Framework Core 数据库迁移与脚手架工具
+item.dotnet-outdated.desc=一键扫描与升级解决方案中过期 NuGet 包
+item.dotnet-counters.desc=.NET 进程 CPU、GC 与线程池实时性能监控工具
+item.dotnet-trace.desc=.NET 运行时性能追踪与火焰图采样采集工具
+item.dotnet-dump.desc=.NET 进程内存转储采集与泄漏分析工具
+item.copilot-cli.desc=终端原生 GitHub Copilot 编程智能体
+item.cursor.desc=AI 原生代码编辑器
+item.cursor-cli.desc=Cursor 命令行编程智能体 (cursor-agent)
+item.deepseek-harness.desc=插件化 AI Agent 桌面工作台
+item.bionic.desc=LM Studio 出品的本地与开源模型 AI Agent 桌面端
+item.ambitious-ai.desc=从深度、高度、广度三维框架重塑复杂任务并深挖落地
+item.drawio-skill.desc=生成、同步、审查和导出可编辑的 .drawio 架构图与流程图
+item.ffmpeg-skill.desc=基于本地 FFmpeg 的音视频剪辑、字幕、响度与多平台导出
+item.find-skills.desc=检索、发现并安装开放生态中的 Agent Skills
+item.i-have-adhd.desc=ADHD 友好的行动优先、分步编号与跨轮状态保持输出模式
+item.last30days.desc=搜索并汇总近 30 天最新动态与信息源诊断
+item.modern-web-guidance.desc=现代前端 HTML/CSS 与客户端 JS 最佳实践检索指南
+item.openmotion.desc=连接 OpenMotion Cloud Studio 创建与编辑视频项目
+item.mise.desc=多语言运行时与环境变量版本管理器
+item.linux.mise.desc=多语言运行时与环境变量版本管理器（预编译单二进制）
+item.node.desc=前端工程化与 JavaScript 服务端运行时
+item.nodejs.desc=JavaScript 服务端运行时（也可用 mise 安装新版）
+item.pnpm.desc=高速省磁盘空间的现代前端 Monorepo 包管理器
+item.vscode.desc=轻量全能的主力代码编辑器
+item.orbstack.desc=启动极快、低内存占用的 macOS 容器与 Linux 环境
+item.dbeaver.desc=免费全能的跨平台多数据库图形管理客户端
+item.bruno.desc=纯本地文件存储、对 Git 友好的开源 API 调试工具
+item.gh.desc=终端查看/创建 PR、Issue 与排查 GitHub Actions
+item.linux.gh.desc=终端查看/创建 PR、Issue 与下载 Release
+item.iterm2.desc=功能强大的 macOS 现代终端模拟器
+item.windows-terminal.desc=支持多标签、分屏与 GPU 加速的现代 Windows 终端
+item.nerd-font.desc=支持终端图标与代码连字的编程等宽字体
+item.pwsh.desc=跨平台现代 PowerShell 命令行与脚本环境
+item.beyond-compare.desc=强大的文件夹同步对比与三方代码合并工具
+item.ffmpeg.desc=全能音视频转码、剪辑、录制与流媒体处理工具
+item.yt-dlp.desc=命令行在线音视频与字幕高清下载提取工具
+item.jq.desc=命令行 JSON 解析、过滤与格式化利器
+item.fzf.desc=终端交互式历史命令与文件模糊搜索神器
+item.linux.fzf.desc=终端交互式历史命令与文件模糊搜索神器（预编译新版）
+item.fd.desc=语法直观、极速高亮的文件查找替代工具
+item.linux.fd.desc=语法直观、极速高亮的文件查找替代工具 (fdfind -> fd)
+item.bat.desc=带语法高亮、行号与 Git 变更提示的 cat 增强工具
+item.linux.bat.desc=带语法高亮与行号的 cat 增强工具 (batcat -> bat)
+item.1password.desc=跨平台密码、Passkey 与 SSH 密钥安全管理器
+item.rectangle.desc=macOS 快捷键窗口分屏与布局管理工具
+item.powertoys.desc=微软官方窗口分屏、全局启动器与系统增强套件
+item.chrome.desc=主力前端调试与日常网页浏览器
+item.netease-music.name=网易云音乐
+item.netease-music.desc=在线音乐流媒体与歌单桌面客户端
+item.oh-my-zsh.desc=Zsh 插件、补全与终端主题配置管理框架
+
+# --- Linux & SBC Specific Software ---
+item.curl.desc=命令行 HTTP/HTTPS 网络传输工具
+item.wget.desc=支持断点续传的命令行下载工具
+item.ca-certificates.desc=系统根证书包，保障 HTTPS 访问与包校验
+item.tmux.desc=终端多路复用器，SSH 断线不丢任务
+item.vim.desc=轻量可靠的终端文本编辑器
+item.tree.desc=树状目录结构可视化查看工具
+item.rsync.desc=开发板与宿主机间高效增量文件同步工具
+item.htop.desc=交互式 CPU、内存与进程实时监控工具
+item.ncdu.desc=交互式磁盘空间占用分析工具（8GB eMMC 必备）
+item.picocom.desc=极简串口终端调试工具 (UART / USB-TTL)
+item.usbutils.desc=USB 设备枚举与排障工具 (lsusb)
+item.i2c-tools.desc=I2C 总线扫描与寄存器调试工具 (i2cdetect)
+item.gpiod.desc=现代 Linux GPIO 命令行工具集 (gpiodetect/gpioset)
+item.openssh-server.desc=SSH 远程登录与安全传输服务
+item.avahi-daemon.desc=局域网零配置主机名发现 (<hostname>.local)
+item.iproute2.desc=现代 Linux 网络接口与路由诊断工具 (ip/ss)
+item.dnsutils.desc=DNS 解析与网络连通排障工具 (dig/nslookup)
+item.iperf3.desc=网口与 Wi-Fi 吞吐带宽压测工具
+item.ethtool.desc=以太网链路速率与网卡参数诊断工具
+item.tcpdump.desc=命令行网络抓包与协议排障工具
+item.zram-tools.desc=内存压缩交换分区工具（1GB RAM 开发板防 OOM 强烈推荐）
+item.uv.desc=极速低内存 Python 包与虚拟环境管理器
+item.python3-venv.desc=Python 3 标准虚拟环境支持
+item.build-essential.desc=GCC/G++/Make 基础 C/C++ 编译工具链（约 200MB）
+item.docker.desc=容器运行时（树莓派推荐，410c 1GB 内存慎选）
+item.docker-compose.desc=Docker 多容器编排插件
+item.zsh.desc=可选现代交互式 Shell
+item.starship.desc=极速轻量跨 Bash/Zsh 终端提示符（单二进制，不依赖 Git）
+
+# --- Personalization & Config Descriptions ---
+cfg.zshrc.desc=Zsh 启动与 Oh My Zsh 加载配置
+cfg.gitconfig.desc=Git 默认分支与本机身份引入配置
+cfg.git_identity.desc=写入 ~/.gitconfig.local 本机提交身份
+cfg.profile.desc=PowerShell 启动与 ~/.dotnet/tools PATH 配置
+cfg.cli_shims.desc=自动映射 Debian/Ubuntu 的 batcat->bat、fdfind->fd 并挂载 ~/.local/bin
+cfg.gitignore_global.desc=全局忽略 .DS_Store、Thumbs.db、IDE 与本地环境文件
+cfg.git_aliases.desc=配置 Pro Git 官方经典别名 (co/br/ci/st/unstage/last) 与扩展短命令
+cfg.git_workflow.desc=默认 main 分支、pull 自动变基暂存与 push 自动关联远程分支
+cfg.git_bc.desc=将 Beyond Compare 配置为 Git 默认图形化 Diff / Merge 工具
+cfg.omz_plugins.desc=安装并启用 zsh-autosuggestions 与 zsh-syntax-highlighting
+cfg.zsh_history.desc=50,000 条跨会话去重历史 + 空格开头敏感命令不留痕
+cfg.zsh_fzf_aliases.desc=打通 Ctrl+R/Ctrl+T 模糊搜索高亮预览与 ll/la/../... 别名
+cfg.dotnet_env.desc=默认关闭 .NET 遥测与启动横幅，自动挂载全局工具 PATH
+cfg.dotnet_dev_certs.desc=一键生成并信任本地 ASP.NET Core HTTPS 开发证书
+cfg.mise_pnpm.desc=Zsh 自动激活 mise 多版本环境并配置 pn / pnx 快捷别名
+cfg.editor_exts.desc=一键补齐 C# Dev Kit、ESLint、Prettier、GitLens 等核心扩展
+cfg.macos_defaults.desc=Finder 显示扩展名/路径栏/状态栏、禁外部盘 .DS_Store、键盘加速
+cfg.ps_readline.desc=开启历史预测补全、上下键前缀搜索与 Tab 可视化菜单补全
+cfg.ps_history.desc=50,000 条去重历史 + 空格开头敏感命令自动不记入历史
+cfg.ps_fzf_aliases.desc=配置 fd 极速检索、bat 语法高亮预览与 ll/la/../... 快捷函数
+cfg.pnpm_shortcuts.desc=配置 pn 与 pnx 现代前端包管理快捷函数
+cfg.windows_dev_prefs.desc=显示扩展名/隐藏文件、开启长路径支持 (>260 字符) 与开发者模式引导
+cfg.bash_history.desc=50,000 条去重历史 + 空格开头敏感命令不留痕
+cfg.bash_fzf_aliases.desc=打通 Ctrl+R/Ctrl+T 模糊搜索高亮预览与 ll/la/../... 别名
+cfg.tmux_config.desc=启用鼠标滚轮、256色与 20k 历史缓冲（不覆盖已有配置）
+cfg.mise_shell.desc=Bash 自动激活 mise 多语言运行时环境
+cfg.starship_prompt.desc=在 Bash/Zsh 中启用轻量级 Starship 提示符
+cfg.zram_swap.desc=配置 lz4 50% 内存压缩交换分区（强烈推荐 DragonBoard 410c）
+cfg.avahi_mdns.desc=开机自启 avahi-daemon 与 SSH，支持局域网 <hostname>.local 直连

@@ -14,6 +14,7 @@
 - **多通道安裝備援**：支援原生套件管理員（`brew` / `winget` / `apt`）、自動識別 `arm64`/`amd64`/`armhf` 的 GitHub Releases 預編譯執行檔、`.NET` 全域工具、全域 AI Agent Skills（`npx skills`）及常青官方安裝檔引導。
 - **根目錄雙模統一入口**：於儲存庫根目錄直接執行 `./install.sh`（macOS/Linux）或 `.\install.ps1`（Windows）——**本機 Clone 執行時自動略過 Release 下載、直接呼叫本儲存庫腳本**；未複製的新機則自動下載並完成 SHA-256 校驗後啟動。
 - **角色化預設 + 互動自由選擇權**：內建全端、`.NET`、前端、AI 創作者、極簡與單板電腦等角色預設；即使透過 `--profile <角色>` 啟動互動模式，亦僅做初始預勾選，使用者仍可於完整選單中自由增刪每一項目。
+- **多語系互動式介面（`English` / `简体中文` / `繁體中文`）**：預設自動符合系統語系（非 UTF-8 / 序列埠終端機自動安全降級為英文），支援 `--lang <en|zh-CN|zh-TW>`（Windows 為 `-Lang`）或 `GENESIS_LANG` 指定語系；於任意互動畫面按 **`l`** 即可原地即時切換語言且保留目前勾選狀態，偏好自動保存至 `~/.config/genesis/lang`。
 - **模組化非破壞性設定**：透過 `~/.config/genesis/` 模組化載入機制與 `noclobber` 原子建立策略，一鍵補齊 Git 別名與 Rebase 工作流程、Bash / Zsh / PowerShell 歷史隱私保護與模糊搜尋、`bat`/`fd` 指令對應、`zram`/`mDNS` 開發板最佳化及編輯器延伸模組——**本機既有設定檔一律原樣保留，絕不覆寫**。
 
 ## 支援平台總覽

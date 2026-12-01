@@ -14,6 +14,7 @@
 - **多渠道安装兜底**：支持原生包管理器（`brew` / `winget` / `apt`）、自动识别 `arm64`/`amd64`/`armhf` 的 GitHub Releases 预编译二进制、`.NET` 全局工具、全局 AI Agent Skills（`npx skills`）及常青官方安装包引导。
 - **根目录双模统一入口**：在仓库根目录直接运行 `./install.sh`（macOS/Linux）或 `.\install.ps1`（Windows）——**本地克隆执行时自动跳过 Release 下载、直接调用本仓库脚本**；未克隆的新机则自动下载并做 SHA-256 校验后启动。
 - **角色化预设 + 交互自由选择权**：内置全栈、`.NET`、前端、AI 创作者、极简与开发板等角色预设；即使通过 `--profile <角色>` 启动交互模式，也只做初始预勾选，用户仍可在完整菜单中自由增删每一项。
+- **多语言交互式界面（`English` / `简体中文` / `繁體中文`）**：默认自动匹配系统语言（非 UTF-8 / 串口终端自动安全降级为英文），支持 `--lang <en|zh-CN|zh-TW>`（Windows 为 `-Lang`）或 `GENESIS_LANG` 指定语言；在任意交互界面按 **`l`** 即可原地热切换语言且保留当前勾选状态，偏好自动持久化至 `~/.config/genesis/lang`。
 - **模块化非破坏性配置**：通过 `~/.config/genesis/` 模块化引入机制与 `noclobber` 原子创建策略，一键补齐 Git 别名与变基工作流、Bash / Zsh / PowerShell 历史隐私保护与模糊搜索、`bat`/`fd` 命令映射、`zram`/`mDNS` 开发板调优及编辑器扩展——**本机已有配置文件一律原样保留，绝不覆盖**。
 
 ## 支持平台总览

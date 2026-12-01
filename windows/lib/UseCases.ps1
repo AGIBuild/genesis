@@ -351,7 +351,7 @@ function Invoke-GenesisCliRun {
     foreach ($item in $Items) {
         $ver = $statusById[$item.Id]
         if ($ver) {
-            Publish-GenesisEvent -EventName 'SoftwareInstalled' -Payload @{ Name = $item.Name; Version = $ver; Desc = $item.Desc }
+            Publish-GenesisEvent -EventName 'SoftwareInstalled' -Payload @{ Id = $item.Id; Name = $item.Name; Version = $ver; Desc = $item.Desc }
             $summary.Already.Add("$($item.Name) ($ver)")
             continue
         }
@@ -372,7 +372,7 @@ function Invoke-GenesisCliRun {
                 $autoQueue.Add($item)
             }
         }
-        Publish-GenesisEvent -EventName 'SoftwareMissing' -Payload @{ Name = $item.Name; Detail = $detail; Desc = $item.Desc }
+        Publish-GenesisEvent -EventName 'SoftwareMissing' -Payload @{ Id = $item.Id; Name = $item.Name; Detail = $detail; Desc = $item.Desc }
         if ($Action -eq 'Check') { $failed = $true }
     }
 

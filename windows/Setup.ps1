@@ -9,6 +9,7 @@ param(
     [string[]]$Personalize = @(),
     [ValidateSet('Winget', 'Official')]
     [string]$AppSource = 'Winget',
+    [string]$Lang = '',
     [switch]$ConfigureShell,
     [switch]$UpgradeSkills
 )
@@ -21,8 +22,10 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path (Join-Path $PSScriptRoot 'lib') 'UseCases.ps1')
 . (Join-Path (Join-Path $PSScriptRoot 'lib') 'Adapters.ps1')
 . (Join-Path (Join-Path $PSScriptRoot 'lib') 'Personalization.ps1')
+. (Join-Path (Join-Path $PSScriptRoot 'lib') 'I18n.ps1')
 . (Join-Path (Join-Path $PSScriptRoot 'lib') 'ConsoleUI.ps1')
 
+Initialize-GenesisI18n -ScriptRoot $PSScriptRoot -Lang $Lang
 Reset-GenesisRegistries
 Register-GenesisConsolePresenter
 Register-GenesisDefaultWindowsPlugins -ScriptRoot $PSScriptRoot

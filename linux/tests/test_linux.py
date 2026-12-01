@@ -28,6 +28,10 @@ class LinuxSetupTest(unittest.TestCase):
             self.linux_dir,
             ignore=shutil.ignore_patterns("tests", "__pycache__"),
         )
+        shutil.copytree(
+            self.repo_root / "locales",
+            self.root / "locales",
+        )
 
         self.home = self.root / "home"
         self.home.mkdir()
@@ -326,6 +330,23 @@ fi
         for f in (linux_tar, macos_tar, windows_zip, deb_file, sums_file):
             self.assertTrue(f.is_file(), f"missing artifact {f}")
 
+        # Verify shared locales/ dictionaries are bundled into every release archive!
+        with tarfile.open(linux_tar, "r:gz") as tf:
+            linux_members = set(tf.getnames())
+        self.assertIn("locales/en.lang", linux_members)
+        self.assertIn("locales/zh-CN.lang", linux_members)
+        self.assertIn("locales/zh-TW.lang", linux_members)
+        with tarfile.open(macos_tar, "r:gz") as tf:
+            macos_members = set(tf.getnames())
+        self.assertIn("locales/en.lang", macos_members)
+        self.assertIn("locales/zh-CN.lang", macos_members)
+        import zipfile
+        with zipfile.ZipFile(windows_zip, "r") as zf:
+            win_members = set(zf.namelist())
+        self.assertIn("locales/en.lang", win_members)
+        self.assertIn("locales/zh-CN.lang", win_members)
+        self.assertIn("locales/zh-TW.lang", win_members)
+
         # Verify checksums match
         expected_hash = hashlib.sha256(linux_tar.read_bytes()).hexdigest()
         expected_win_hash = hashlib.sha256(windows_zip.read_bytes()).hexdigest()
@@ -362,6 +383,18 @@ fi
         self.assertIn("Verified SHA256 checksum for genesis-linux.tar.gz", inst.stdout)
         self.assertIn("Missing:   tmux (APT package: tmux)", strip_ansi(inst.stdout))
         self.assertTrue((inst_home / ".local/bin/genesis").is_file())
+        self.assertTrue((inst_home / ".local/share/genesis/locales/zh-CN.lang").is_file())
+
+        # Verify installed zero-Git `genesis` shim supports `--lang zh-CN` directly from extracted locales!
+        inst_zh = subprocess.run(
+            [str(inst_home / ".local/bin/genesis"), "plan", "--only", "tmux", "--lang", "zh-CN", "--packages-only"],
+            env=inst_env,
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(inst_zh.returncode, 0, inst_zh.stdout + "\n" + inst_zh.stderr)
+        self.assertIn("未安装:", strip_ansi(inst_zh.stdout))
+        self.assertIn("终端多路复用器", strip_ansi(inst_zh.stdout))
 
         # 4. Run install.sh inside local repo checkout WITHOUT GENESIS_ARCHIVE_URL:
         #    must execute local scripts directly without downloading any release archive, and resolve role `iot-edge`!
@@ -461,6 +494,89 @@ fi
         self.assertTrue(any(c.startswith("script:dotnet-install") for c in calls), calls)
         self.assertTrue((self.home / ".oh-my-zsh/oh-my-zsh.sh").is_file())
         self.assertTrue((self.home / ".dotnet/dotnet").is_file())
+
+    def test_linux_i18n_serial_c_locale_protection_and_live_tui_switch(self):
+        import pty
+        import select
+        import time
+
+        # 1. C / POSIX / non-UTF-8 GBK serial terminals must auto-fallback to English (no garbled CJK).
+        for unsafe_loc in ("C", "POSIX", "zh_CN.GBK"):
+            r = self.run_cli("plan", "--only", "picocom", "--packages-only", extra_env={"LANG": unsafe_loc, "LC_ALL": ""})
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("Missing:", r.stdout)
+            self.assertIn("Minimal serial terminal debugger", r.stdout)
+
+        # 2. UTF-8 Chinese locale auto-selects zh-CN, and --lang zh-TW overrides.
+        r_cn = self.run_cli("plan", "--only", "picocom", "--packages-only", extra_env={"LANG": "zh_CN.UTF-8", "LC_ALL": ""})
+        self.assertEqual(r_cn.returncode, 0, r_cn.stderr)
+        self.assertIn("未安装:", r_cn.stdout)
+        self.assertIn("极简串口终端调试工具", r_cn.stdout)
+
+        r_tw = self.run_cli("plan", "--only", "picocom", "--lang", "zh-TW", "--packages-only", extra_env={"LANG": "zh_CN.UTF-8", "LC_ALL": ""})
+        self.assertEqual(r_tw.returncode, 0, r_tw.stderr)
+        self.assertIn("未安裝:", r_tw.stdout)
+        self.assertIn("極簡序列埠終端除錯工具", r_tw.stdout)
+
+        # 3. Live 'l'-key switch inside Linux PTY wizard preserves checkbox selections and persists ~/.config/genesis/lang.
+        env = self.env({"LANG": "en_US.UTF-8", "LC_ALL": "", "GENESIS_FORCE_COLOR": "1"})
+        env.pop("NO_COLOR", None)
+        master, slave = pty.openpty()
+        transcript = bytearray()
+        steps = [
+            ("Role preset:", b"\r"),
+            ("Selected: 0/", b" "),
+            ("Selected: 1/", b"l"),
+            ("已选: 1/", b"l"),
+            ("已選: 1/", b"q"),
+        ]
+        try:
+            proc = subprocess.Popen(
+                ["bash", str(self.linux_dir / "bootstrap.sh"), "setup"],
+                cwd=self.linux_dir,
+                env=env,
+                stdin=slave,
+                stdout=slave,
+                stderr=slave,
+            )
+            os.close(slave)
+            slave = -1
+            step_idx = 0
+            recent = ""
+            deadline = time.monotonic() + 12.0
+            while True:
+                if time.monotonic() > deadline:
+                    proc.kill()
+                    self.fail(f"Linux wizard timed out at step {step_idx}:\n{strip_ansi(transcript.decode(errors='replace'))}")
+                ready, _, _ = select.select([master], [], [], 0.1)
+                if ready:
+                    try:
+                        chunk = os.read(master, 4096)
+                    except OSError:
+                        break
+                    if not chunk:
+                        break
+                    transcript.extend(chunk)
+                    recent += strip_ansi(chunk.decode(errors="replace"))
+                    if step_idx < len(steps):
+                        wait_for, payload = steps[step_idx]
+                        if wait_for in recent:
+                            os.write(master, payload)
+                            recent = ""
+                            step_idx += 1
+                elif proc.poll() is not None:
+                    break
+            rc = proc.wait(timeout=5)
+            plain = strip_ansi(transcript.decode(errors="replace"))
+            self.assertEqual(rc, 0, plain)
+            self.assertIn("1. Automatic installation (APT & GitHub Releases)", plain)
+            self.assertIn("1. 自动安装（APT 与 GitHub Releases）", plain)
+            self.assertIn("1. 自動安裝（APT 與 GitHub Releases）", plain)
+            self.assertEqual((self.home / ".config/genesis/lang").read_text(encoding="utf-8").strip(), "zh-TW")
+        finally:
+            if slave >= 0:
+                os.close(slave)
+            os.close(master)
 
 
 if __name__ == "__main__":

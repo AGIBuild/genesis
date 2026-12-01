@@ -335,14 +335,15 @@ try {
             zip_path = tmp_path / "genesis-windows.zip"
             with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 zf.write(repo_root / "install.ps1", "install.ps1")
-                win_dir = repo_root / "windows"
-                for path in sorted(win_dir.rglob("*")):
-                    if not path.is_file():
-                        continue
-                    rel = path.relative_to(repo_root)
-                    if "tests" in rel.parts or "__pycache__" in rel.parts:
-                        continue
-                    zf.write(path, rel.as_posix())
+                for sub in ("windows", "locales"):
+                    sub_dir = repo_root / sub
+                    for path in sorted(sub_dir.rglob("*")):
+                        if not path.is_file():
+                            continue
+                        rel = path.relative_to(repo_root)
+                        if "tests" in rel.parts or "__pycache__" in rel.parts:
+                            continue
+                        zf.write(path, rel.as_posix())
 
             expected_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
             sums_path = tmp_path / "SHA256SUMS"
@@ -691,6 +692,106 @@ if ($wizEv -notcontains 'npx:--yes skills add AGIBuild/ambitious-ai -g -s ambiti
 Write-Output 'Windows global agent skills & role preset tests passed'
 ''')
         self.assertIn("Windows global agent skills & role preset tests passed", out)
+
+    def test_windows_i18n_precedence_live_switch_persistence_and_truncation(self):
+        out = self.run_ps(r'''
+$ErrorActionPreference = 'Stop'
+. ./windows/lib/Registry.ps1
+. ./windows/lib/Domain.ps1
+. ./windows/lib/UseCases.ps1
+. ./windows/lib/Adapters.ps1
+. ./windows/lib/Personalization.ps1
+. ./windows/lib/I18n.ps1
+. ./windows/lib/ConsoleUI.ps1
+
+$winRoot = (Resolve-Path ./windows).Path
+
+# 1. C / GBK locale fallback to English, UTF-8 Chinese auto-detection, -Lang override, invalid -Lang rejection
+$env:LC_ALL = 'C'
+$env:GENESIS_LANG = ''
+Initialize-GenesisI18n -ScriptRoot $winRoot
+if ((Get-GenesisCurrentLang) -ne 'en') { throw "Expected en for C locale, got $(Get-GenesisCurrentLang)" }
+
+$env:LC_ALL = 'zh_CN.GBK'
+Initialize-GenesisI18n -ScriptRoot $winRoot
+if ((Get-GenesisCurrentLang) -ne 'en') { throw "Expected en for GBK locale, got $(Get-GenesisCurrentLang)" }
+
+$env:LC_ALL = 'zh_CN.UTF-8'
+Initialize-GenesisI18n -ScriptRoot $winRoot
+if ((Get-GenesisCurrentLang) -ne 'zh-CN') { throw "Expected zh-CN for zh_CN.UTF-8, got $(Get-GenesisCurrentLang)" }
+if ((Get-GenesisItemName -Id 'netease-music' -Fallback 'x') -ne '网易云音乐') { throw 'Expected zh-CN NetEase Music name' }
+
+Initialize-GenesisI18n -ScriptRoot $winRoot -Lang 'zh-TW'
+if ((Get-GenesisCurrentLang) -ne 'zh-TW') { throw "Expected zh-TW override, got $(Get-GenesisCurrentLang)" }
+if ((Get-GenesisItemName -Id 'netease-music' -Fallback 'x') -ne '網易雲音樂') { throw 'Expected zh-TW NetEase Music name' }
+
+$threwBad = $false
+try { Initialize-GenesisI18n -ScriptRoot $winRoot -Lang 'xx-BAD' } catch { $threwBad = $true }
+if (-not $threwBad) { throw 'Expected invalid -Lang to throw' }
+
+# 2. Verify Setup.ps1 -Action Plan -Lang zh-CN & -Lang en end-to-end
+$planEn = (& ./windows/Setup.ps1 -Action Plan -Only netease-music -Lang en 6>&1 | Out-String)
+if ($planEn -notlike '*NetEase Cloud Music*' -or $planEn -notlike '*Online music streaming*') {
+    throw "Expected English plan output: $planEn"
+}
+$planTw = (& ./windows/Setup.ps1 -Action Plan -Only netease-music -Lang zh-TW 6>&1 | Out-String)
+if ($planTw -notlike '*網易雲音樂*' -or $planTw -notlike '*未安裝:*') {
+    throw "Expected zh-TW plan output: $planTw"
+}
+
+# 3. Live 'l'-key hot-switching inside Invoke-GenesisSetupWizard preserves selections & persists ~/.config/genesis/lang!
+$env:LC_ALL = 'en_US.UTF-8'
+$env:GENESIS_LANG = ''
+$env:GENESIS_TUI_WIDTH = '76'
+Initialize-GenesisI18n -ScriptRoot $winRoot -Lang 'en'
+Reset-GenesisRegistries
+Register-GenesisConsolePresenter
+Register-GenesisDefaultWindowsPlugins -ScriptRoot $winRoot
+Register-GenesisPersonalizationPlugins -ScriptRoot $winRoot
+
+$catalog = Read-GenesisCatalog -Path ./windows/catalog/software.json
+$roles = Read-GenesisRoles -Path ./windows/catalog/roles.json
+$mini = @($catalog | Where-Object { $_.Id -in @('git', 'ripgrep', 'netease-music') })
+$PROFILE = [pscustomobject]@{ CurrentUserAllHosts = Join-Path $HOME 'Profile.ps1' }
+
+function Find-WinGetCommand { return { param([Parameter(ValueFromRemainingArguments = $true)][string[]]$A) $global:LASTEXITCODE = 0; if ($A[0] -eq 'export') { Set-Content -LiteralPath $A[[Array]::IndexOf($A, '--output') + 1] -Value '{"Sources":[{"Packages":[{"PackageIdentifier":"Git.Git","Version":"2.47.1"}]}]}' -Encoding UTF8 } } }
+function Find-DotNetCommand { return $null }
+function Get-WindowsRegistryAppMap { return @() }
+function Get-AgentSkillInventory { return @{} }
+
+$keys = [Collections.Generic.Queue[string]]::new()
+# Role menu: press LANG (en -> zh-CN), then ENTER (select custom)
+# Auto menu: press SPACE (select ripgrep), press LANG (zh-CN -> zh-TW), press LANG (zh-TW -> en), press LANG (en -> zh-CN), then QUIT!
+foreach ($k in @('LANG', 'ENTER', 'SPACE', 'LANG', 'LANG', 'LANG', 'QUIT')) { $keys.Enqueue($k) }
+function Read-GenesisKeyPress {
+    if ($keys.Count -eq 0) { throw 'No key queued' }
+    return $keys.Dequeue()
+}
+
+$ok = Invoke-GenesisSetupWizard -Catalog $mini -ScriptRoot $winRoot -Roles $roles
+if (-not $ok) { throw 'Wizard returned false on live language switch test' }
+if ((Get-GenesisCurrentLang) -ne 'zh-CN') { throw "Expected final cycled lang zh-CN, got $(Get-GenesisCurrentLang)" }
+$prefFile = Join-Path (Join-Path (Join-Path $HOME '.config') 'genesis') 'lang'
+if (-not (Test-Path -LiteralPath $prefFile -PathType Leaf)) { throw 'Missing persisted ~/.config/genesis/lang' }
+$saved = (Get-Content -LiteralPath $prefFile -Encoding UTF8 | Select-Object -First 1).Trim()
+if ($saved -ne 'zh-CN') { throw "Expected persisted lang zh-CN, got '$saved'" }
+
+# 4. Verify narrow width truncation helper handles CJK cleanly
+$trunc = Get-GenesisTruncatedText -Text '跨平台密码、Passkey 与 SSH 密钥安全管理器' -MaxWidth 14
+if (-not $trunc.EndsWith('…') -or (Get-GenesisDisplayWidth $trunc) -gt 14) {
+    throw "Bad CJK truncation: '$trunc' (width=$(Get-GenesisDisplayWidth $trunc))"
+}
+
+Write-Output 'Windows i18n live-switch & persistence tests passed'
+''')
+        self.assertIn("Windows i18n live-switch & persistence tests passed", out)
+        self.assertIn("1. 自动安装", out)
+        self.assertIn("1. 自動安裝", out)
+        self.assertIn("1. Automatic installation", out)
+        self.assertIn("已选: 1/2", out)
+        self.assertIn("已選: 1/2", out)
+        self.assertIn("Selected: 1/2", out)
+        self.assertIn("…", out)
 
 
 if __name__ == "__main__":

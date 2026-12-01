@@ -29,6 +29,10 @@ class MacOSSetupTest(unittest.TestCase):
             self.mac,
             ignore=shutil.ignore_patterns("tests", "__pycache__"),
         )
+        shutil.copytree(
+            Path(__file__).resolve().parents[2] / "locales",
+            root / "locales",
+        )
         (self.mac / "catalog/software.list").write_text(
             "chezmoi       | chezmoi            | base     | brew:chezmoi                               | formula:chezmoi              | -                            | -                           | 点文件配置管理工具\n"
             "git           | Git                | base     | brew:git                                   | formula:git                  | -                            | -                           | 分布式版本控制系统\n"
@@ -405,7 +409,7 @@ touch "$target/oh-my-zsh.sh"
             ("Create these 3 missing configuration item(s)? [Y/n]:", b"\n"),
             ("Git user.name:", b"Novo\n"),
             ("Git user.email:", b"novo@example.com\n"),
-        ], extra_env={"SIMULATE_PROGRESS": "1", "LANG": "zh_CN.UTF-8"})
+        ], extra_env={"SIMULATE_PROGRESS": "1", "LANG": "zh_CN.UTF-8", "GENESIS_LANG": "en"})
         plain = strip_ansi(raw)
         auto_part, rest = plain.split("==> 2. Official downloads")
         manual_part, config_part = rest.split("==> 3. Tool & System Personalization")
@@ -426,15 +430,15 @@ touch "$target/oh-my-zsh.sh"
         # Verify semantic aligned columns, descriptions, Phase 1 -> Phase 2 re-detection, and strict non-overwrite in Phase 3
         self.assertIn("[✓] Git", auto_part)
         self.assertIn("installed · 2.52.0", auto_part)
-        self.assertIn("— 分布式版本控制系统 [brew:git]", auto_part)
+        self.assertIn("— Distributed version control system [brew:git]", auto_part)
         self.assertIn("[✓] Editor Fixture", manual_part)
         self.assertIn("installed · 150.1", manual_part)
-        self.assertIn("— 主力代码编辑器 [官方下载页]", manual_part)
+        self.assertIn("— 主力代码编辑器 [Official Download Page]", manual_part)
         self.assertIn("[✓] Browser Fixture", manual_part)
-        self.assertIn("— 日常网页浏览器 [官方 DMG]", manual_part)
+        self.assertIn("— 日常网页浏览器 [Official DMG]", manual_part)
         self.assertIn("[✓] ~/.zshrc", config_part)
         self.assertIn("installed · existing file preserved", config_part)
-        self.assertIn("— Zsh 启动与 Oh My Zsh 加载配置", config_part)
+        self.assertIn("— Zsh startup & Oh My Zsh loader template", config_part)
         self.assertEqual((self.home / ".zshrc").read_text(), custom_zshrc)
         self.assertTrue((self.home / ".gitconfig").is_file())
         self.assertTrue((self.home / ".gitignore_global").is_file())
@@ -896,6 +900,184 @@ service_run_cli check brew true '' "${{FILTERED_INDICES[@]}}"
         self.assertIn('brew:brew "ripgrep"', role_calls)
         self.assertIn('brew:brew "mise"', role_calls)
         self.assertNotIn('brew:brew "chezmoi"', role_calls)
+
+    def test_i18n_dictionary_integrity_precedence_live_switch_and_narrow_width(self):
+        import json
+
+        repo_root = Path(__file__).resolve().parents[2]
+        locales_dir = repo_root / "locales"
+
+        def parse_lang_file(path):
+            data = {}
+            for lineno, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                self.assertIn("=", line, f"{path}:{lineno} missing '='")
+                k, v = raw_line.split("=", 1)
+                k = k.strip()
+                self.assertNotIn(k, data, f"Duplicate key '{k}' in {path}:{lineno}")
+                self.assertTrue(v, f"Empty value for key '{k}' in {path}:{lineno}")
+                data[k] = v
+            return data
+
+        en_map = parse_lang_file(locales_dir / "en.lang")
+        zh_cn_map = parse_lang_file(locales_dir / "zh-CN.lang")
+        zh_tw_map = parse_lang_file(locales_dir / "zh-TW.lang")
+
+        # 1. Exact key symmetry and placeholder parity across en, zh-CN, and zh-TW!
+        self.assertEqual(set(en_map.keys()), set(zh_cn_map.keys()), "Key mismatch between en.lang and zh-CN.lang")
+        self.assertEqual(set(en_map.keys()), set(zh_tw_map.keys()), "Key mismatch between en.lang and zh-TW.lang")
+        ph_re = re.compile(r"\{[0-9]+\}")
+        for k in en_map:
+            en_ph = sorted(ph_re.findall(en_map[k]))
+            cn_ph = sorted(ph_re.findall(zh_cn_map[k]))
+            tw_ph = sorted(ph_re.findall(zh_tw_map[k]))
+            self.assertEqual(en_ph, cn_ph, f"Placeholder mismatch for '{k}' between en and zh-CN")
+            self.assertEqual(en_ph, tw_ph, f"Placeholder mismatch for '{k}' between en and zh-TW")
+
+        # 2. 100% coverage of all software IDs, role IDs, and personalization config keys across macOS, Linux, and Windows!
+        def read_pipe_ids(path):
+            ids = []
+            for raw_line in path.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                ids.append(line.split("|", 1)[0].strip())
+            return ids
+
+        all_item_ids = set(read_pipe_ids(repo_root / "macos/catalog/software.list"))
+        all_item_ids.update(read_pipe_ids(repo_root / "linux/catalog/software.list"))
+        win_items = json.loads((repo_root / "windows/catalog/software.json").read_text(encoding="utf-8"))
+        all_item_ids.update(it["id"] for it in win_items)
+        for item_id in sorted(all_item_ids):
+            self.assertIn(f"item.{item_id}.desc", en_map, f"Missing i18n description for software '{item_id}'")
+
+        all_role_ids = set(read_pipe_ids(repo_root / "macos/catalog/roles.list"))
+        all_role_ids.update(read_pipe_ids(repo_root / "linux/catalog/roles.list"))
+        win_roles = json.loads((repo_root / "windows/catalog/roles.json").read_text(encoding="utf-8"))
+        all_role_ids.update(r["id"] for r in win_roles)
+        for role_id in sorted(all_role_ids):
+            self.assertIn(f"role.{role_id}.desc", en_map, f"Missing i18n description for role '{role_id}'")
+
+        cfg_keys = set()
+        for src_path in (
+            repo_root / "macos/lib/adapters/dotfiles.sh",
+            repo_root / "macos/lib/adapters/personalization.sh",
+            repo_root / "linux/lib/adapters/dotfiles.sh",
+            repo_root / "linux/lib/adapters/personalization.sh",
+        ):
+            cfg_keys.update(re.findall(r"registry_register_config\s+([a-z0-9_]+)", src_path.read_text(encoding="utf-8")))
+        for ps_path in (repo_root / "windows/lib/Adapters.ps1", repo_root / "windows/lib/Personalization.ps1"):
+            cfg_keys.update(re.findall(r"Register-GenesisConfigTarget\s+-Key\s+'([a-z0-9_]+)'", ps_path.read_text(encoding="utf-8")))
+        for cfg_key in sorted(cfg_keys):
+            self.assertIn(f"cfg.{cfg_key}.desc", en_map, f"Missing i18n description for config '{cfg_key}'")
+
+        # 3. Bash 5.2+ '&' & '{0}' safety check in i18n_t!
+        safety_script = f"""
+set -euo pipefail
+source "{self.mac}/lib/ui/i18n.sh"
+i18n_init "{self.mac}" macos en
+out=$(i18n_t ui.badge.unavailable 'unavailable: {{0}}' 'A & B {{0}} \\ test')
+printf '%s\\n' "$out"
+"""
+        safe_proc = subprocess.run(["/bin/bash", "-c", safety_script], env=self.env, capture_output=True, text=True, timeout=5)
+        self.assertEqual(safe_proc.returncode, 0, safe_proc.stderr)
+        self.assertEqual(safe_proc.stdout.strip(), r"unavailable: A & B {0} \ test")
+
+        # 4. 4-level precedence + C/GBK non-UTF-8 safety + invalid --lang rejection
+        real_mac = Path(__file__).resolve().parents[1]
+        base_env = dict(self.env, GENESIS_SKIP_APPLE_LOCALE="1")
+        for k in ("LC_ALL", "LC_MESSAGES", "LANG", "GENESIS_LANG"):
+            base_env.pop(k, None)
+
+        # C and GBK consoles fall back to English (never garbled UTF-8 CJK)
+        for unsafe_loc in ("C", "POSIX", "zh_CN.GBK"):
+            p = subprocess.run(
+                ["/bin/bash", str(real_mac / "bootstrap.sh"), "plan", "--only", "netease-music", "--packages-only"],
+                cwd=real_mac,
+                env=dict(base_env, LANG=unsafe_loc),
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn("NetEase Cloud Music", p.stdout)
+            self.assertIn("Online music streaming", p.stdout)
+            self.assertTrue("Installed:" in p.stdout or "Missing:" in p.stdout, p.stdout)
+
+        # LANG=zh_CN.UTF-8 auto-detects zh-CN; --lang zh-TW overrides GENESIS_LANG=en & LANG=zh_CN.UTF-8
+        p_cn = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "plan", "--only", "netease-music", "--packages-only"],
+            cwd=real_mac,
+            env=dict(base_env, LANG="zh_CN.UTF-8"),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(p_cn.returncode, 0, p_cn.stderr)
+        self.assertIn("网易云音乐", p_cn.stdout)
+        self.assertIn("在线音乐流媒体", p_cn.stdout)
+        self.assertTrue("已安装:" in p_cn.stdout or "未安装:" in p_cn.stdout, p_cn.stdout)
+
+        p_tw = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "plan", "--only", "netease-music", "--lang", "zh-TW", "--packages-only"],
+            cwd=real_mac,
+            env=dict(base_env, LANG="zh_CN.UTF-8", GENESIS_LANG="en"),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(p_tw.returncode, 0, p_tw.stderr)
+        self.assertIn("網易雲音樂", p_tw.stdout)
+        self.assertIn("線上音樂串流", p_tw.stdout)
+        self.assertTrue("已安裝:" in p_tw.stdout or "未安裝:" in p_tw.stdout, p_tw.stdout)
+
+        bad_lang = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "plan", "--only", "git", "--lang", "xx-INVALID"],
+            cwd=real_mac,
+            env=base_env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertNotEqual(bad_lang.returncode, 0)
+
+        # 5. Live 'l'-key hot-switching inside interactive PTY wizard:
+        #    Start in en, check 1 item with Space ('Selected: 1/6'), press 'l' -> zh-CN ('已选: 1/6' + '[base · 基础工具]'),
+        #    press 'l' -> zh-TW ('已選: 1/6' + '[base · 基礎工具]'), quit cleanly -> verify preference persisted to ~/.config/genesis/lang!
+        live_raw = self.run_wizard_steps(
+            [
+                ("Role preset:", b"\r"),
+                ("Selected: 0/6", b" "),
+                ("Selected: 1/6", b"l"),
+                ("已选: 1/6", b"l"),
+                ("已選: 1/6", b"q"),
+            ],
+            extra_env={"LANG": "en_US.UTF-8", "GENESIS_SKIP_APPLE_LOCALE": "1"},
+        )
+        live_plain = strip_ansi(live_raw)
+        self.assertIn("1. Automatic installation", live_plain)
+        self.assertIn("1. 自动安装", live_plain)
+        self.assertIn("[base · 基础工具]", live_plain)
+        self.assertIn("1. 自動安裝", live_plain)
+        self.assertIn("[base · 基礎工具]", live_plain)
+        self.assertIn("已結束安裝精靈。", live_plain)
+        self.assertEqual((self.home / ".config/genesis/lang").read_text(encoding="utf-8").strip(), "zh-TW")
+
+        # Next run with NO --lang and LANG=en_US.UTF-8 honors persisted ~/.config/genesis/lang = zh-TW!
+        persisted_raw = self.run_wizard_steps(
+            [("目前預設:", b"q")],
+            extra_env={"LANG": "en_US.UTF-8", "GENESIS_SKIP_APPLE_LOCALE": "1"},
+        )
+        self.assertIn("GENESIS macOS 互動式安裝精靈", strip_ansi(persisted_raw))
+
+        # 6. Narrow terminal width (GENESIS_TUI_WIDTH=76) truncates long descriptions gracefully with '…'
+        narrow_raw = self.run_wizard_steps(
+            [("Role preset:", b"\r"), ("Selected: 0/6", b"q")],
+            extra_env={"GENESIS_LANG": "en", "GENESIS_TUI_WIDTH": "76"},
+        )
+        self.assertIn("…", strip_ansi(narrow_raw))
 
 
 if __name__ == "__main__":

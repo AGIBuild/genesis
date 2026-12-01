@@ -421,7 +421,7 @@ service_run_cli() {
     desc=${CATALOG_DESCS[idx]}
     method=$(catalog_resolve_method "$idx" "$app_source")
     if version=$(inventory_item_version "$idx"); then
-      presenter_emit software_installed "$name" "$version" "$desc"
+      presenter_emit software_installed "$name" "$version" "$desc" "${CATALOG_IDS[idx]}"
       SUMMARY_ALREADY+=("$name ($version)")
       continue
     fi
@@ -442,7 +442,7 @@ service_run_cli() {
         ;;
     esac
 
-    presenter_emit software_missing "$name" "$detail" "$desc"
+    presenter_emit software_missing "$name" "$detail" "$desc" "${CATALOG_IDS[idx]}"
     if [[ $mode == check ]]; then exit_code=1; fi
   done
 

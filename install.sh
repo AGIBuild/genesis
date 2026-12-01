@@ -27,8 +27,8 @@ GENESIS_NO_SHIM="${GENESIS_NO_SHIM:-0}"
 usage() {
   cat <<EOF
 Usage:
-  ./install.sh [setup] [--profile <role_or_profile,...>] [--only <id,...>]
-  ./install.sh <plan|apply|check> [--profile <role_or_profile,...>] [--only <id,...>] [--personalize <key,...|all>] [--upgrade-skills] [--packages-only] [--yes]
+  ./install.sh [setup] [--profile <role_or_profile,...>] [--only <id,...>] [--lang <en|zh-CN|zh-TW>]
+  ./install.sh <plan|apply|check> [--profile <role_or_profile,...>] [--only <id,...>] [--personalize <key,...|all>] [--lang <en|zh-CN|zh-TW>] [--upgrade-skills] [--packages-only] [--yes]
 
 Modes:
   - Inside a cloned repository: executes local platform scripts directly without downloading a GitHub Release.

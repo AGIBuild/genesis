@@ -24,28 +24,31 @@ trap 'rm -rf -- "$tmpdir"' EXIT INT TERM
 linux_stage="$tmpdir/linux-bundle"
 mkdir -p -- "$linux_stage"
 cp -R "$repo_root/linux" "$linux_stage/"
+cp -R "$repo_root/locales" "$linux_stage/"
 rm -rf -- "$linux_stage/linux/tests" "$linux_stage/linux/__pycache__"
 cp "$repo_root/install.sh" "$linux_stage/"
 chmod +x "$linux_stage/install.sh" "$linux_stage/linux/bootstrap.sh"
-tar -C "$linux_stage" -czf "$out_dir/genesis-linux.tar.gz" linux install.sh
+tar -C "$linux_stage" -czf "$out_dir/genesis-linux.tar.gz" linux locales install.sh
 
 # 2. genesis-macos.tar.gz
 macos_stage="$tmpdir/macos-bundle"
 mkdir -p -- "$macos_stage"
 cp -R "$repo_root/macos" "$macos_stage/"
+cp -R "$repo_root/locales" "$macos_stage/"
 rm -rf -- "$macos_stage/macos/tests" "$macos_stage/macos/__pycache__"
 cp "$repo_root/install.sh" "$macos_stage/"
 chmod +x "$macos_stage/install.sh" "$macos_stage/macos/bootstrap.sh"
-tar -C "$macos_stage" -czf "$out_dir/genesis-macos.tar.gz" macos install.sh
+tar -C "$macos_stage" -czf "$out_dir/genesis-macos.tar.gz" macos locales install.sh
 
 # 3. genesis-windows.zip
 windows_stage="$tmpdir/windows-bundle"
 mkdir -p -- "$windows_stage"
 cp -R "$repo_root/windows" "$windows_stage/"
+cp -R "$repo_root/locales" "$windows_stage/"
 rm -rf -- "$windows_stage/windows/tests" "$windows_stage/windows/__pycache__"
 cp "$repo_root/install.ps1" "$windows_stage/"
 if command -v zip >/dev/null 2>&1; then
-  (cd "$windows_stage" && zip -rq "$out_dir/genesis-windows.zip" windows install.ps1)
+  (cd "$windows_stage" && zip -rq "$out_dir/genesis-windows.zip" windows locales install.ps1)
 elif command -v python3 >/dev/null 2>&1; then
   python3 - "$windows_stage" "$out_dir/genesis-windows.zip" <<'PYEOF'
 import os, sys, zipfile
@@ -65,6 +68,7 @@ fi
 deb_root="$tmpdir/deb-root"
 mkdir -p -- "$deb_root/DEBIAN" "$deb_root/usr/share/genesis" "$deb_root/usr/bin"
 cp -R "$linux_stage/linux" "$deb_root/usr/share/genesis/"
+cp -R "$linux_stage/locales" "$deb_root/usr/share/genesis/"
 cat > "$deb_root/usr/bin/genesis" <<'EOF'
 #!/bin/sh
 exec /usr/share/genesis/linux/bootstrap.sh "$@"

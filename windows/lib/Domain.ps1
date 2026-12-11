@@ -111,7 +111,8 @@ function Read-GenesisCatalog {
                 $autoProvider = 'dotnet-tool'
                 $autoSpec = $dotnetTool
             } elseif ($npxSkill) {
-                if ($npxSkill -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+#[a-z0-9][a-z0-9._-]*$') {
+                $skillSource = ($npxSkill -split '#', 2)[0]
+                if ($npxSkill -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*#(\*|[a-z0-9][a-z0-9._-]*)$' -or $skillSource -match '(^|/)\.\.?(/|$)') {
                     throw "Invalid npxSkill spec '$npxSkill' for '$id' in $Path"
                 }
                 $autoProvider = 'npx-skill'

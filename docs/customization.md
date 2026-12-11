@@ -30,10 +30,10 @@ id | name | profile | auto_source | detect | official_installer | official_page 
 
 - **Use `-`** for any optional column (`auto_source`, `official_installer`, `official_page`) that does not apply.
 - **Supported `auto_source` schemes**:
-  - **macOS**: `brew:<formula>`, `cask:<token>`, `dotnet-tool:<pkg>`, `npx-skill:<owner>/<repo>#<skill>`, `git:<https_url>`, `-`
+  - **macOS**: `brew:<formula>`, `cask:<token>`, `dotnet-tool:<pkg>`, `npx-skill:<owner>/<repo>[/<subpath>]#<skill|*>`, `git:<https_url>`, `-`
   - **Linux**: `apt:<pkg>`, `gh-release:<owner>/<repo>:<bin>`, `script:<https_url>`, `git:<https_url>`, `-`
 - **Supported `detect` schemes**:
-  - **macOS**: `formula:<formula>`, `cask:<token>`, `cmd:<bin>`, `app:<Bundle.app>`, `font:<Prefix>`, `dotnet-sdk:any`, `dotnet-tool:<pkg>`, `npx-skill:<owner>/<repo>#<skill>`, `omz:<dir>`
+  - **macOS**: `formula:<formula>`, `cask:<token>`, `cmd:<bin>`, `app:<Bundle.app>`, `font:<Prefix>`, `dotnet-sdk:any`, `dotnet-tool:<pkg>`, `npx-skill:<owner>/<repo>[/<subpath>]#<skill|*>`, `omz:<dir>`
   - **Linux**: `dpkg:<pkg>`, `cmd:<bin>`, `omz:<dir>`
 
 ### 2.2 JSON Catalog Schema (Windows)
@@ -47,7 +47,7 @@ Each entry in [windows/catalog/software.json](../windows/catalog/software.json) 
 | `profile` | Yes | Group name (`base`, `dotnet`, `ai`, `dev`, `personal`) |
 | `winget` | No | WinGet package ID; trailing `.*` resolves the newest major version automatically |
 | `dotnetTool` | No | NuGet package ID installed via `dotnet tool install -g` |
-| `npxSkill` | No | Global AI Agent Skill spec (`<owner>/<repo>#<skill>`) installed into `~/.agents/skills/` via `npx skills` |
+| `npxSkill` | No | Global AI Agent Skill spec (`<owner>/<repo>[/<subpath>]#<skill|*>`, e.g., `dotnet/skills/plugins/dotnet#*`) installed into `~/.agents/skills/` via `npx skills` |
 | `detectName` | No | Regular expression matched against installed Windows / WinGet package names |
 | `detectCmd` | No | Executable name checked on `PATH` |
 | `detectFont` | No | Wildcard pattern matched against installed user/system fonts |

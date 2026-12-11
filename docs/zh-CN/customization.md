@@ -30,10 +30,10 @@ id | name | profile | auto_source | detect | official_installer | official_page 
 
 - 留空的可选列（`auto_source`、`official_installer`、`official_page`）统一填写 `-`。
 - **`auto_source` 支持的安装前缀**：
-  - **macOS**：`brew:<formula>`、`cask:<token>`、`dotnet-tool:<pkg>`、`npx-skill:<owner>/<repo>#<skill>`、`git:<https_url>`、`-`
+  - **macOS**：`brew:<formula>`、`cask:<token>`、`dotnet-tool:<pkg>`、`npx-skill:<owner>/<repo>[/<subpath>]#<skill|*>`、`git:<https_url>`、`-`
   - **Linux**：`apt:<pkg>`、`gh-release:<owner>/<repo>:<bin>`、`script:<https_url>`、`git:<https_url>`、`-`
 - **`detect` 支持的本机检测前缀**：
-  - **macOS**：`formula:<formula>`、`cask:<token>`、`cmd:<bin>`、`app:<Bundle.app>`、`font:<Prefix>`、`dotnet-sdk:any`、`dotnet-tool:<pkg>`、`npx-skill:<owner>/<repo>#<skill>`、`omz:<dir>`
+  - **macOS**：`formula:<formula>`、`cask:<token>`、`cmd:<bin>`、`app:<Bundle.app>`、`font:<Prefix>`、`dotnet-sdk:any`、`dotnet-tool:<pkg>`、`npx-skill:<owner>/<repo>[/<subpath>]#<skill|*>`、`omz:<dir>`
   - **Linux**：`dpkg:<pkg>`、`cmd:<bin>`、`omz:<dir>`
 
 ### 2.2 JSON 清单格式（Windows）
@@ -47,7 +47,7 @@ id | name | profile | auto_source | detect | official_installer | official_page 
 | `profile` | 是 | 所属分组（`base`、`dotnet`、`ai`、`dev`、`personal`） |
 | `winget` | 否 | WinGet 包 ID；末尾支持 `.*` 通配自动匹配最新正式大版本 |
 | `dotnetTool` | 否 | 通过 `dotnet tool install -g` 安装的 NuGet 工具包名 |
-| `npxSkill` | 否 | 通过 `npx skills` 安装到 `~/.agents/skills/` 的全局 AI Skill 规范（`<owner>/<repo>#<skill>`） |
+| `npxSkill` | 否 | 通过 `npx skills` 安装到 `~/.agents/skills/` 的全局 AI Skill 规范（`<owner>/<repo>[/<subpath>]#<skill|*>`，如 `dotnet/skills/plugins/dotnet#*`） |
 | `detectName` | 否 | 匹配已安装 Windows / WinGet 软件名称的正则表达式 |
 | `detectCmd` | 否 | 检查 `PATH` 中是否存在的可执行命令名 |
 | `detectFont` | 否 | 匹配用户或系统字体目录的通配符模式 |

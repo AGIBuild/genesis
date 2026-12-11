@@ -2,8 +2,8 @@
 # Columns:
 #   id | name | profile | auto_source | detect | official_dmg | official_page | desc
 #
-# auto_source:   brew:<formula> | cask:<token> | dotnet-tool:<pkg> | npx-skill:<owner>/<repo>#<skill> | git:<https_url> | -
-# detect:        formula:<formula> | cask:<token> | cmd:<bin> | app:<Bundle.app> | dotnet-sdk:any | dotnet-tool:<pkg> | npx-skill:<owner>/<repo>#<skill> | omz:<dir>
+# auto_source:   brew:<formula> | cask:<token> | dotnet-tool:<pkg> | npx-skill:<owner>/<repo>[/<subpath>]#<skill|*> | git:<https_url> | -
+# detect:        formula:<formula> | cask:<token> | cmd:<bin> | app:<Bundle.app> | dotnet-sdk:any | dotnet-tool:<pkg> | npx-skill:<owner>/<repo>[/<subpath>]#<skill|*> | omz:<dir>
 # official_dmg:  https://... (evergreen .dmg without hardcoded version) | -
 # official_page: https://...                                            | -
 
@@ -29,14 +29,22 @@ deepseek-harness | DeepSeek Harness     | ai       | cask:deepseek-harness      
 bionic           | Bionic               | ai       | cask:lm-studio-bionic                      | app:Bionic.app                   | -                                                                       | https://lmstudio.ai/                                   | LM Studio 出品的本地与开源模型 AI Agent 桌面端
 
 # --- Global AI Agent Skills (~/.agents/skills via `npx skills`) ---
-ambitious-ai        | ambitious-ai        | ai-skills | npx-skill:AGIBuild/ambitious-ai#ambitious-ai                         | npx-skill:AGIBuild/ambitious-ai#ambitious-ai                         | - | - | 从深度、高度、广度三维框架重塑复杂任务并深挖落地
-drawio-skill        | drawio-skill        | ai-skills | npx-skill:Agents365-ai/drawio-skill#drawio-skill                     | npx-skill:Agents365-ai/drawio-skill#drawio-skill                     | - | - | 生成、同步、审查和导出可编辑的 .drawio 架构图与流程图
-ffmpeg-skill        | ffmpeg-skill        | ai-skills | npx-skill:kajisho5/ffmpeg-skill#ffmpeg-skill                         | npx-skill:kajisho5/ffmpeg-skill#ffmpeg-skill                         | - | - | 基于本地 FFmpeg 的音视频剪辑、字幕、响度与多平台导出
-find-skills         | find-skills         | ai-skills | npx-skill:vercel-labs/skills#find-skills                             | npx-skill:vercel-labs/skills#find-skills                             | - | - | 检索、发现并安装开放生态中的 Agent Skills
-i-have-adhd         | i-have-adhd         | ai-skills | npx-skill:ayghri/i-have-adhd#i-have-adhd                             | npx-skill:ayghri/i-have-adhd#i-have-adhd                             | - | - | ADHD 友好的行动优先、分步编号与跨轮状态保持输出模式
-last30days          | last30days          | ai-skills | npx-skill:mvanhorn/last30days-skill#last30days                       | npx-skill:mvanhorn/last30days-skill#last30days                       | - | - | 搜索并汇总近 30 天最新动态与信息源诊断
-modern-web-guidance | modern-web-guidance | ai-skills | npx-skill:GoogleChrome/modern-web-guidance#modern-web-guidance       | npx-skill:GoogleChrome/modern-web-guidance#modern-web-guidance       | - | - | 现代前端 HTML/CSS 与客户端 JS 最佳实践检索指南
-openmotion          | openmotion          | ai-skills | npx-skill:nexu-io/openmotion#openmotion                              | npx-skill:nexu-io/openmotion#openmotion                              | - | - | 连接 OpenMotion Cloud Studio 创建与编辑视频项目
+ambitious-ai           | ambitious-ai           | ai-skills | npx-skill:AGIBuild/ambitious-ai#ambitious-ai                         | npx-skill:AGIBuild/ambitious-ai#ambitious-ai                         | - | - | 从深度、高度、广度三维框架重塑复杂任务并深挖落地
+archify                | archify                | ai-skills | npx-skill:tt-a1i/archify#archify                                     | npx-skill:tt-a1i/archify#archify                                     | - | - | 生成可交互 HTML 架构图、流程图、时序图、ERD 及单页技术解析
+book-to-skill          | book-to-skill          | ai-skills | npx-skill:virgiliojr94/book-to-skill#book-to-skill                   | npx-skill:virgiliojr94/book-to-skill#book-to-skill                   | - | - | 将书籍与长文档（PDF/EPUB/DOCX/MD）提炼为结构化 Agent Skills
+dotnet-skills          | dotnet-skills          | ai-skills | npx-skill:dotnet/skills/plugins/dotnet#*                             | npx-skill:dotnet/skills/plugins/dotnet#*                             | - | - | 微软官方 .NET 核心 AI Skills（C# 专家、重构、破坏性变更、MSBuild 与本地 SDK）
+drawio-skill           | drawio-skill           | ai-skills | npx-skill:Agents365-ai/drawio-skill#drawio-skill                     | npx-skill:Agents365-ai/drawio-skill#drawio-skill                     | - | - | 生成、同步、审查和导出可编辑的 .drawio 架构图与流程图
+explainer-video-skills | explainer-video-skills | ai-skills | npx-skill:iart-ai/explainer-video-skills#*                           | npx-skill:iart-ai/explainer-video-skills#*                           | - | - | 动画解说视频 Skills 套件（动态图表、等距 2.5D、手绘白板与年度总结）
+ffmpeg-skill           | ffmpeg-skill           | ai-skills | npx-skill:kajisho5/ffmpeg-skill#ffmpeg-skill                         | npx-skill:kajisho5/ffmpeg-skill#ffmpeg-skill                         | - | - | 基于本地 FFmpeg 的音视频剪辑、字幕、响度与多平台导出
+find-skills            | find-skills            | ai-skills | npx-skill:vercel-labs/skills#find-skills                             | npx-skill:vercel-labs/skills#find-skills                             | - | - | 检索、发现并安装开放生态中的 Agent Skills
+humanizer              | humanizer              | ai-skills | npx-skill:blader/humanizer#humanizer                                 | npx-skill:blader/humanizer#humanizer                                 | - | - | 消除文本中的 AI 写作腔调，在不改变原意的前提下改写得更自然
+i-have-adhd            | i-have-adhd            | ai-skills | npx-skill:ayghri/i-have-adhd#i-have-adhd                             | npx-skill:ayghri/i-have-adhd#i-have-adhd                             | - | - | ADHD 友好的行动优先、分步编号与跨轮状态保持输出模式
+last30days             | last30days             | ai-skills | npx-skill:mvanhorn/last30days-skill#last30days                       | npx-skill:mvanhorn/last30days-skill#last30days                       | - | - | 搜索并汇总近 30 天最新动态与信息源诊断
+modern-web-guidance    | modern-web-guidance    | ai-skills | npx-skill:GoogleChrome/modern-web-guidance#modern-web-guidance       | npx-skill:GoogleChrome/modern-web-guidance#modern-web-guidance       | - | - | 现代前端 HTML/CSS 与客户端 JS 最佳实践检索指南
+motion-skills          | motion-skills          | ai-skills | npx-skill:iart-ai/motion-skills#*                                    | npx-skill:iart-ai/motion-skills#*                                    | - | - | 动态图形与视频创作 Skills 套件（Remotion、信息图、数据图表、发布视频与 JS 逐帧动画）
+openmotion             | openmotion             | ai-skills | npx-skill:nexu-io/openmotion#openmotion                              | npx-skill:nexu-io/openmotion#openmotion                              | - | - | 连接 OpenMotion Cloud Studio 创建与编辑视频项目
+ponytail               | ponytail               | ai-skills | npx-skill:DietrichGebert/ponytail#*                                  | npx-skill:DietrichGebert/ponytail#*                                  | - | - | 极简高级工程师模式：以最小代码改动、严格审查与仓库审计解决任务
+web-animation-skills   | web-animation-skills   | ai-skills | npx-skill:iart-ai/web-animation-skills#*                             | npx-skill:iart-ai/web-animation-skills#*                             | - | - | 现代 Web 动效 Skills 套件（60fps、GSAP、SVG、Lottie、毛玻璃、微交互与无障碍）
 
 # --- Full-Stack Runtime, Containers, Database, API, Media & Terminal ---
 mise             | mise                 | dev      | brew:mise                                  | formula:mise                     | -                                                                       | -                                                      | 多语言运行时与环境变量版本管理器

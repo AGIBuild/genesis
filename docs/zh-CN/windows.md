@@ -112,7 +112,7 @@ irm https://ghfast.top/https://raw.githubusercontent.com/AGIBuild/genesis/main/i
 | `fullstack` | 全栈研发（`.NET` + 前端 `Node.js`/`pnpm` + 数据库/API + AI 编程智能体 + 核心研发 Skills） |
 | `dotnet` | `.NET` 后端与桌面研发（`.NET SDK`、`Visual Studio Professional`、`ILSpy`、全局工具、对比调试与架构 Skills） |
 | `frontend` | 现代前端研发（`Node.js`、`pnpm`、`VS Code`、`Chrome`、`modern-web-guidance`、`ambitious-ai`、`find-skills`） |
-| `ai-creator` | AI 智能体与多模态创作者（AI 工作台全家桶 + `FFmpeg`/`yt-dlp` + **全部 8 个全局 `ai-skills`**） |
+| `ai-creator` | AI 智能体与多模态创作者（AI 工作台全家桶 + `FFmpeg`/`yt-dlp` + **全部 16 个全局 `ai-skills`**） |
 | `minimal` | 极简命令行基础环境（`Git`、`ripgrep`、`gh`、`PowerShell`、`jq`、`fzf`、`fd`、`bat`） |
 
 ### 内置软件与 AI Skills 分类
@@ -122,7 +122,7 @@ irm https://ghfast.top/https://raw.githubusercontent.com/AGIBuild/genesis/main/i
 | `base` | `Git`、`ripgrep` |
 | `dotnet` | `.NET SDK`、`Visual Studio Professional`、`ILSpy`、`dotnet-ef`、`dotnet-outdated`、`dotnet-counters`、`dotnet-trace`、`dotnet-dump` |
 | `ai` | `GitHub Copilot CLI`、`Cursor`、`Cursor CLI`、`DeepSeek Harness`、`Bionic` |
-| `ai-skills` | `ambitious-ai`、`drawio-skill`、`ffmpeg-skill`、`find-skills`、`i-have-adhd`、`last30days`、`modern-web-guidance`、`openmotion` |
+| `ai-skills` | `ambitious-ai`、`archify`、`book-to-skill`、`dotnet-skills`、`drawio-skill`、`explainer-video-skills`、`ffmpeg-skill`、`find-skills`、`humanizer`、`i-have-adhd`、`last30days`、`modern-web-guidance`、`motion-skills`、`openmotion`、`ponytail`、`web-animation-skills` |
 | `dev` | `Node.js`、`pnpm`、`VS Code`、`DBeaver`、`Bruno`、`gh`、`Windows Terminal`、`JetBrainsMono Nerd Font`、`PowerShell`、`Beyond Compare`、`FFmpeg`、`yt-dlp`、`jq`、`fzf`、`fd`、`bat` |
 | `personal` | `1Password`、`Microsoft PowerToys`、`Google Chrome`、`网易云音乐` |
 

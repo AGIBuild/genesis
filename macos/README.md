@@ -73,7 +73,7 @@ The interactive TUI walks through role selection and three stages:
 | `fullstack` | `.NET` + Web (`Node.js`/`pnpm`) + Containers/DB + AI workbenches + core engineering AI Skills |
 | `dotnet` | `.NET SDK`, `ILSpy`, `.NET` global tools, `VS Code`, `OrbStack`, `DBeaver`, `Bruno`, `Beyond Compare`, `Copilot CLI`, `Cursor`, and architecture AI Skills |
 | `frontend` | `mise`, `Node.js`, `pnpm`, `VS Code`, `Chrome`, `Cursor`, `Copilot CLI`, `modern-web-guidance`, `ambitious-ai`, `find-skills` |
-| `ai-creator` | All AI coding agents & workbenches + `FFmpeg`/`yt-dlp` + **all 8 global `ai-skills`** |
+| `ai-creator` | All AI coding agents & workbenches + `FFmpeg`/`yt-dlp` + **all 16 global `ai-skills`** |
 | `minimal` | `chezmoi`, `git`, `ripgrep`, `gh`, `jq`, `fzf`, `fd`, `bat` |
 
 ### Built-in Software & Skill Categories ([catalog/software.list](./catalog/software.list))
@@ -83,7 +83,7 @@ The interactive TUI walks through role selection and three stages:
 | `base` | `chezmoi`, `git`, `ripgrep` |
 | `dotnet` | `.NET SDK`, `ILSpy`, `dotnet-ef`, `dotnet-outdated`, `dotnet-counters`, `dotnet-trace`, `dotnet-dump` |
 | `ai` | `GitHub Copilot CLI`, `Cursor`, `Cursor CLI`, `DeepSeek Harness`, `Bionic` |
-| `ai-skills` | `ambitious-ai`, `drawio-skill`, `ffmpeg-skill`, `find-skills`, `i-have-adhd`, `last30days`, `modern-web-guidance`, `openmotion` |
+| `ai-skills` | `ambitious-ai`, `archify`, `book-to-skill`, `dotnet-skills`, `drawio-skill`, `explainer-video-skills`, `ffmpeg-skill`, `find-skills`, `humanizer`, `i-have-adhd`, `last30days`, `modern-web-guidance`, `motion-skills`, `openmotion`, `ponytail`, `web-animation-skills` |
 | `dev` | `mise`, `Node.js`, `pnpm`, `VS Code`, `OrbStack`, `DBeaver`, `Bruno`, `gh`, `iTerm2`, `JetBrainsMono Nerd Font`, `Beyond Compare`, `FFmpeg`, `yt-dlp`, `jq`, `fzf`, `fd`, `bat` |
 | `personal` | `1Password`, `Rectangle`, `Google Chrome`, `NetEase Music` |
 | `shell` | `Oh My Zsh` |

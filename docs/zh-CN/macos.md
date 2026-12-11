@@ -73,7 +73,7 @@ curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | 
 | `fullstack` | 全栈研发（`.NET` + 前端 `Node.js`/`pnpm` + 容器数据库 + AI 工作台 + 核心研发 Skills） |
 | `dotnet` | `.NET` 后端与桌面研发（`.NET` 全家桶 + `VS Code` / `OrbStack` / `DBeaver` / `Bruno` / `Beyond Compare` + 架构 Skills） |
 | `frontend` | 现代前端研发（`mise`、`Node.js`、`pnpm`、`VS Code`、`Chrome`、`modern-web-guidance`、`ambitious-ai`、`find-skills`） |
-| `ai-creator` | AI 智能体与多模态创作者（AI 编程工作台全家桶 + `FFmpeg`/`yt-dlp` + **全部 8 个全局 `ai-skills`**） |
+| `ai-creator` | AI 智能体与多模态创作者（AI 编程工作台全家桶 + `FFmpeg`/`yt-dlp` + **全部 16 个全局 `ai-skills`**） |
 | `minimal` | 极简命令行基础环境（`chezmoi`、`git`、`ripgrep`、`gh`、`jq`、`fzf`、`fd`、`bat`） |
 
 ### 内置软件与 AI Skills 分类
@@ -83,7 +83,7 @@ curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | 
 | `base` | `chezmoi`、`git`、`ripgrep` |
 | `dotnet` | `.NET SDK`、`ILSpy`、`dotnet-ef`、`dotnet-outdated`、`dotnet-counters`、`dotnet-trace`、`dotnet-dump` |
 | `ai` | `GitHub Copilot CLI`、`Cursor`、`Cursor CLI`、`DeepSeek Harness`、`Bionic` |
-| `ai-skills` | `ambitious-ai`、`drawio-skill`、`ffmpeg-skill`、`find-skills`、`i-have-adhd`、`last30days`、`modern-web-guidance`、`openmotion` |
+| `ai-skills` | `ambitious-ai`、`archify`、`book-to-skill`、`dotnet-skills`、`drawio-skill`、`explainer-video-skills`、`ffmpeg-skill`、`find-skills`、`humanizer`、`i-have-adhd`、`last30days`、`modern-web-guidance`、`motion-skills`、`openmotion`、`ponytail`、`web-animation-skills` |
 | `dev` | `mise`、`Node.js`、`pnpm`、`VS Code`、`OrbStack`、`DBeaver`、`Bruno`、`gh`、`iTerm2`、`JetBrainsMono Nerd Font`、`Beyond Compare`、`FFmpeg`、`yt-dlp`、`jq`、`fzf`、`fd`、`bat` |
 | `personal` | `1Password`、`Rectangle`、`Google Chrome`、`网易云音乐` |
 | `shell` | `Oh My Zsh` |

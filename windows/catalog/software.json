@@ -129,11 +129,39 @@
     "desc": "从深度、高度、广度三维框架重塑复杂任务并深挖落地"
   },
   {
+    "id": "archify",
+    "name": "archify",
+    "profile": "ai-skills",
+    "npxSkill": "tt-a1i/archify#archify",
+    "desc": "生成可交互 HTML 架构图、流程图、时序图、ERD 及单页技术解析"
+  },
+  {
+    "id": "book-to-skill",
+    "name": "book-to-skill",
+    "profile": "ai-skills",
+    "npxSkill": "virgiliojr94/book-to-skill#book-to-skill",
+    "desc": "将书籍与长文档（PDF/EPUB/DOCX/MD）提炼为结构化 Agent Skills"
+  },
+  {
+    "id": "dotnet-skills",
+    "name": "dotnet-skills",
+    "profile": "ai-skills",
+    "npxSkill": "dotnet/skills/plugins/dotnet#*",
+    "desc": "微软官方 .NET 核心 AI Skills（C# 专家、重构、破坏性变更、MSBuild 与本地 SDK）"
+  },
+  {
     "id": "drawio-skill",
     "name": "drawio-skill",
     "profile": "ai-skills",
     "npxSkill": "Agents365-ai/drawio-skill#drawio-skill",
     "desc": "生成、同步、审查和导出可编辑的 .drawio 架构图与流程图"
+  },
+  {
+    "id": "explainer-video-skills",
+    "name": "explainer-video-skills",
+    "profile": "ai-skills",
+    "npxSkill": "iart-ai/explainer-video-skills#*",
+    "desc": "动画解说视频 Skills 套件（动态图表、等距 2.5D、手绘白板与年度总结）"
   },
   {
     "id": "ffmpeg-skill",
@@ -148,6 +176,13 @@
     "profile": "ai-skills",
     "npxSkill": "vercel-labs/skills#find-skills",
     "desc": "检索、发现并安装开放生态中的 Agent Skills"
+  },
+  {
+    "id": "humanizer",
+    "name": "humanizer",
+    "profile": "ai-skills",
+    "npxSkill": "blader/humanizer#humanizer",
+    "desc": "消除文本中的 AI 写作腔调，在不改变原意的前提下改写得更自然"
   },
   {
     "id": "i-have-adhd",
@@ -171,11 +206,32 @@
     "desc": "现代前端 HTML/CSS 与客户端 JS 最佳实践检索指南"
   },
   {
+    "id": "motion-skills",
+    "name": "motion-skills",
+    "profile": "ai-skills",
+    "npxSkill": "iart-ai/motion-skills#*",
+    "desc": "动态图形与视频创作 Skills 套件（Remotion、信息图、数据图表、发布视频与 JS 逐帧动画）"
+  },
+  {
     "id": "openmotion",
     "name": "openmotion",
     "profile": "ai-skills",
     "npxSkill": "nexu-io/openmotion#openmotion",
     "desc": "连接 OpenMotion Cloud Studio 创建与编辑视频项目"
+  },
+  {
+    "id": "ponytail",
+    "name": "ponytail",
+    "profile": "ai-skills",
+    "npxSkill": "DietrichGebert/ponytail#*",
+    "desc": "极简高级工程师模式：以最小代码改动、严格审查与仓库审计解决任务"
+  },
+  {
+    "id": "web-animation-skills",
+    "name": "web-animation-skills",
+    "profile": "ai-skills",
+    "npxSkill": "iart-ai/web-animation-skills#*",
+    "desc": "现代 Web 动效 Skills 套件（60fps、GSAP、SVG、Lottie、毛玻璃、微交互与无障碍）"
   },
   {
     "id": "node",

@@ -601,19 +601,27 @@ function Find-WindowsNpxCli {
         $events.Add("npx:$($Args -join ' ')")
         $global:LASTEXITCODE = 0
         if ($Args.Count -ge 3 -and $Args[1] -eq 'skills' -and $Args[2] -eq 'add') {
-            $repo = $Args[3]
+            $src = $Args[3]
             $sIdx = [Array]::IndexOf($Args, '-s')
             $skill = $Args[$sIdx + 1]
-            $skillDir = Join-Path (Join-Path (Join-Path $HOME '.agents') 'skills') $skill
-            [void][IO.Directory]::CreateDirectory($skillDir)
-            Set-Content -LiteralPath (Join-Path $skillDir 'SKILL.md') -Value "---`nname: $skill`n---" -Encoding UTF8
+            $segs = $src -split '/'
+            $repo = "$($segs[0])/$($segs[1])"
+            $subpath = if ($segs.Length -gt 2) { ($segs[2..($segs.Length - 1)] -join '/') } else { '' }
+            $names = if ($skill -eq '*') { @('csharp-expert', 'csharp-refactoring', 'msbuild') } else { @($skill) }
             $lockPath = Join-Path (Join-Path $HOME '.agents') '.skill-lock.json'
             $lockObj = if (Test-Path -LiteralPath $lockPath -PathType Leaf) {
                 ConvertFrom-Json -InputObject ([string](Get-Content -LiteralPath $lockPath -Raw -Encoding UTF8))
             } else {
                 [pscustomobject]@{ version = 3; skills = [pscustomobject]@{} }
             }
-            $lockObj.skills | Add-Member -NotePropertyName $skill -NotePropertyValue ([pscustomobject]@{ source = $repo; sourceType = 'github'; commit = 'a579e350000' }) -Force
+            foreach ($name in $names) {
+                $skillDir = Join-Path (Join-Path (Join-Path $HOME '.agents') 'skills') $name
+                [void][IO.Directory]::CreateDirectory($skillDir)
+                Set-Content -LiteralPath (Join-Path $skillDir 'SKILL.md') -Value "---`nname: $name`n---" -Encoding UTF8
+                $entry = [ordered]@{ source = $repo; sourceType = 'github'; commit = 'a579e350000' }
+                if ($subpath) { $entry['skillPath'] = "$subpath/skills/$name/SKILL.md" }
+                $lockObj.skills | Add-Member -NotePropertyName $name -NotePropertyValue ([pscustomobject]$entry) -Force
+            }
             ($lockObj | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $lockPath -Encoding UTF8
         }
     }
@@ -653,6 +661,50 @@ if ($events.Count -ne 2 -or
     $events[0] -ne 'npx:--yes skills add AGIBuild/ambitious-ai -g -s ambitious-ai -a codex cursor github-copilot -y' -or
     $events[1] -ne 'npx:--yes skills update -g -y') {
     throw "Unexpected upgrade events: $($events -join ' | ')"
+}
+
+# 3b. Subpath wildcard skill pack (`dotnet-skills` -> `dotnet/skills/plugins/dotnet#*`):
+#     Sibling plugin `plugins/dotnet-maui/...` must NOT match `plugins/dotnet#*`,
+#     Install runs `skills add dotnet/skills/plugins/dotnet -g -s *`, and Check passes!
+$mauiDir = Join-Path (Join-Path (Join-Path $HOME '.agents') 'skills') 'maui-theming'
+[void][IO.Directory]::CreateDirectory($mauiDir)
+Set-Content -LiteralPath (Join-Path $mauiDir 'SKILL.md') -Value "---`nname: maui-theming`n---" -Encoding UTF8
+$lockObj = ConvertFrom-Json -InputObject ([string](Get-Content -LiteralPath $lockPath -Raw -Encoding UTF8))
+$lockObj.skills | Add-Member -NotePropertyName 'maui-theming' -NotePropertyValue ([pscustomobject]@{
+    source     = 'dotnet/skills'
+    sourceType = 'github'
+    commit     = '7d18ed30000'
+    skillPath  = 'plugins/dotnet-maui/skills/maui-theming/SKILL.md'
+}) -Force
+($lockObj | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $lockPath -Encoding UTF8
+$events.Clear()
+
+$dotnetSkillOnly = Select-GenesisCatalogItems -Catalog $catalog -OnlyIds @('dotnet-skills')
+if (Invoke-GenesisCliRun -Action Check -Items $dotnetSkillOnly -Catalog $catalog -ScriptRoot (Resolve-Path ./windows).Path) {
+    throw 'Expected Check to fail when only sibling plugin plugins/dotnet-maui is installed'
+}
+if (-not (Invoke-GenesisCliRun -Action Install -Items $dotnetSkillOnly -Catalog $catalog -ScriptRoot (Resolve-Path ./windows).Path)) {
+    throw 'Expected dotnet-skills pack install to succeed'
+}
+if ($events.ToArray() -notcontains 'npx:--yes skills add dotnet/skills/plugins/dotnet -g -s * -a codex cursor github-copilot -y') {
+    throw "Missing dotnet-skills install command: $($events -join ' | ')"
+}
+if (-not (Invoke-GenesisCliRun -Action Check -Items $dotnetSkillOnly -Catalog $catalog -ScriptRoot (Resolve-Path ./windows).Path)) {
+    throw 'Expected Check to pass for tracked dotnet-skills pack'
+}
+$dotnetRoleItems = Select-GenesisCatalogItems -Catalog $catalog -Profiles @('dotnet') -Roles $roles
+if ($dotnetRoleItems.Id -notcontains 'dotnet-skills') {
+    throw 'Expected dotnet role preset to include dotnet-skills'
+}
+# Reject path traversal in npxSkill spec
+$tmpBadSkill = Join-Path ([IO.Path]::GetTempPath()) ("bad-skill-" + [Guid]::NewGuid().ToString('N') + ".json")
+try {
+    '[{"id":"bad-skill","name":"Bad","profile":"ai-skills","npxSkill":"dotnet/skills/../evil#*","desc":"bad"}]' | Set-Content -LiteralPath $tmpBadSkill -Encoding UTF8
+    $badThrew = $false
+    try { Read-GenesisCatalog -Path $tmpBadSkill } catch { $badThrew = $true }
+    if (-not $badThrew) { throw 'Expected path traversal in npxSkill spec to be rejected' }
+} finally {
+    Remove-Item -LiteralPath $tmpBadSkill -Force -ErrorAction SilentlyContinue
 }
 
 # 4. Role preset resolution + Interactive TUI pre-selection with user override:

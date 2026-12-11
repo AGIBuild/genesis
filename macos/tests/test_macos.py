@@ -778,18 +778,29 @@ service_run_cli check brew true '' "${{FILTERED_INDICES[@]}}"
             'echo "npx:$*" >> "$LOG"\n'
             'if [[ ${1:-} == "--yes" ]]; then shift; fi\n'
             'if [[ ${1:-} == "skills" && ${2:-} == "add" ]]; then\n'
-            '  repo=$3; shift 3\n'
+            '  source=$3; shift 3\n'
             '  skill=""\n'
             '  while (($#)); do\n'
             '    if [[ $1 == "-s" || $1 == "--skill" ]]; then skill=$2; shift 2; else shift; fi\n'
             '  done\n'
-            '  mkdir -p "$HOME/.agents/skills/$skill"\n'
-            '  printf -- "---\\nname: %s\\n---\\n" "$skill" > "$HOME/.agents/skills/$skill/SKILL.md"\n'
-            '  python3 - "$HOME/.agents/.skill-lock.json" "$skill" "$repo" <<\'PY\'\n'
+            '  python3 - "$HOME" "$source" "$skill" <<\'PY\'\n'
             'import json, os, sys\n'
-            'p, s, r = sys.argv[1], sys.argv[2], sys.argv[3]\n'
+            'home, src, sk = sys.argv[1], sys.argv[2], sys.argv[3]\n'
+            'parts = src.split("/")\n'
+            'repo = "/".join(parts[:2])\n'
+            'subpath = "/".join(parts[2:])\n'
+            'names = ["csharp-expert", "csharp-refactoring", "msbuild"] if sk == "*" else [sk]\n'
+            'p = os.path.join(home, ".agents", ".skill-lock.json")\n'
             'data = json.load(open(p)) if os.path.exists(p) else {"version": 3, "skills": {}}\n'
-            'data.setdefault("skills", {})[s] = {"source": r, "sourceType": "github", "commit": "a579e35000000"}\n'
+            'for name in names:\n'
+            '  sdir = os.path.join(home, ".agents", "skills", name)\n'
+            '  os.makedirs(sdir, exist_ok=True)\n'
+            '  with open(os.path.join(sdir, "SKILL.md"), "w") as f:\n'
+            '    f.write(f"---\\nname: {name}\\n---\\n")\n'
+            '  entry = {"source": repo, "sourceType": "github", "commit": "a579e35000000"}\n'
+            '  if subpath:\n'
+            '    entry["skillPath"] = f"{subpath}/skills/{name}/SKILL.md"\n'
+            '  data.setdefault("skills", {})[name] = entry\n'
             'os.makedirs(os.path.dirname(p), exist_ok=True)\n'
             'json.dump(data, open(p, "w"), indent=2)\n'
             'PY\n'
@@ -880,6 +891,69 @@ service_run_cli check brew true '' "${{FILTERED_INDICES[@]}}"
                 "npx:--yes skills update -g -y",
             ],
         )
+
+        # 3b. Subpath wildcard skill pack (`dotnet-skills` -> `dotnet/skills/plugins/dotnet#*`):
+        #     An unrelated sibling plugin (`plugins/dotnet-maui/...`) must NOT satisfy `plugins/dotnet#*`,
+        #     installing invokes `skills add dotnet/skills/plugins/dotnet -g -s *`, and check reports tracked count + SHA!
+        maui_dir = self.home / ".agents/skills/maui-theming"
+        maui_dir.mkdir(parents=True, exist_ok=True)
+        (maui_dir / "SKILL.md").write_text("---\nname: maui-theming\n---\n")
+        lock_data = json.loads(lock_file.read_text())
+        lock_data["skills"]["maui-theming"] = {
+            "source": "dotnet/skills",
+            "sourceType": "github",
+            "commit": "7d18ed3000000",
+            "skillPath": "plugins/dotnet-maui/skills/maui-theming/SKILL.md",
+        }
+        lock_file.write_text(json.dumps(lock_data, indent=2))
+        self.log.write_text("")
+
+        dotnet_chk_before = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "check", "--only", "dotnet-skills", "--packages-only"],
+            cwd=real_mac,
+            env=skill_env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(dotnet_chk_before.returncode, 1, "Sibling plugin plugins/dotnet-maui must not match plugins/dotnet#*")
+
+        dotnet_apply = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "apply", "--only", "dotnet-skills", "--packages-only"],
+            cwd=real_mac,
+            env=skill_env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(dotnet_apply.returncode, 0, dotnet_apply.stdout + dotnet_apply.stderr)
+        self.assertIn(
+            "npx:--yes skills add dotnet/skills/plugins/dotnet -g -s * -a codex cursor github-copilot -y",
+            self.log.read_text().splitlines(),
+        )
+
+        dotnet_chk_after = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "check", "--only", "dotnet-skills", "--packages-only"],
+            cwd=real_mac,
+            env=skill_env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(dotnet_chk_after.returncode, 0, dotnet_chk_after.stdout + dotnet_chk_after.stderr)
+        self.assertIn("Installed: dotnet-skills (a579e35 · 3 skills)", strip_ansi(dotnet_chk_after.stdout))
+
+        # Verify dotnet role preset includes dotnet-skills
+        dotnet_role_plan = subprocess.run(
+            ["/bin/bash", str(real_mac / "bootstrap.sh"), "plan", "--profile", "dotnet", "--packages-only"],
+            cwd=real_mac,
+            env=skill_env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(dotnet_role_plan.returncode, 0, dotnet_role_plan.stdout + dotnet_role_plan.stderr)
+        self.assertIn("dotnet-skills", strip_ansi(dotnet_role_plan.stdout))
 
         # 4. Interactive Mode with `--profile minimal`: pre-selects `minimal` pending items (`chezmoi` + `ripgrep` = 2/6),
         #    while keeping ALL 6 uninstalled items visible so the user can UNCHECK `chezmoi` (Space),

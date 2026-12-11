@@ -80,9 +80,11 @@ function Get-AgentSkillInventory {
                 if ($val -and $val.PSObject.Properties['source'] -and $val.source) {
                     $commit = if ($val.PSObject.Properties['commit'] -and $val.commit) { [string]$val.commit } else { '' }
                     $ver = if ($commit.Length -ge 7) { $commit.Substring(0, 7) } elseif ($commit) { $commit } else { 'tracked' }
+                    $skillPath = if ($val.PSObject.Properties['skillPath'] -and $val.skillPath) { [string]$val.skillPath } else { '' }
                     $map[$skillName] = [pscustomobject]@{
-                        Source  = [string]$val.source
-                        Version = $ver
+                        Source    = [string]$val.source
+                        SkillPath = $skillPath
+                        Version   = $ver
                     }
                 }
             }
@@ -655,7 +657,8 @@ function Register-GenesisDefaultWindowsPlugins {
         -UnavailableReason 'Node.js (npx) or Git not found' `
         -ValidateSpec {
             param($Spec, $Id, $Path)
-            if ($Spec -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+#[a-z0-9][a-z0-9._-]*$') {
+            $skillSource = ($Spec -split '#', 2)[0]
+            if ($Spec -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*#(\*|[a-z0-9][a-z0-9._-]*)$' -or $skillSource -match '(^|/)\.\.?(/|$)') {
                 throw "Invalid npxSkill spec '$Spec' for '$Id' in $Path"
             }
         } `
@@ -715,10 +718,32 @@ function Register-GenesisDefaultWindowsPlugins {
         param($Item, $Ctx)
         if ($Item.NpxSkill -and $Ctx.PSObject.Properties['AgentSkills']) {
             $parts = $Item.NpxSkill -split '#', 2
-            $repo = $parts[0]
+            $source = $parts[0]
             $skillName = $parts[1]
-            if ($Ctx.AgentSkills.ContainsKey($skillName) -and $Ctx.AgentSkills[$skillName].Source -eq $repo) {
-                return $Ctx.AgentSkills[$skillName].Version
+            $segs = $source -split '/'
+            $repo = "$($segs[0])/$($segs[1])"
+            $subpath = if ($segs.Length -gt 2) { ($segs[2..($segs.Length - 1)] -join '/') } else { '' }
+
+            if ($skillName -eq '*') {
+                $matched = @($Ctx.AgentSkills.Values | Where-Object {
+                    $_.Source -eq $repo -and (-not $subpath -or ($_.PSObject.Properties['SkillPath'] -and $_.SkillPath -and $_.SkillPath.StartsWith("$subpath/")))
+                })
+                if ($matched.Count -gt 0) {
+                    $firstVer = [string]$matched[0].Version
+                    $unit = if ($matched.Count -eq 1) { 'skill' } else { 'skills' }
+                    if ($firstVer -and $firstVer -ne 'tracked') {
+                        return "$firstVer · $($matched.Count) $unit"
+                    }
+                    return "$($matched.Count) $unit"
+                }
+                return $null
+            }
+
+            if ($Ctx.AgentSkills.ContainsKey($skillName)) {
+                $entry = $Ctx.AgentSkills[$skillName]
+                if ($entry.Source -eq $repo -and (-not $subpath -or ($entry.PSObject.Properties['SkillPath'] -and $entry.SkillPath -and $entry.SkillPath.StartsWith("$subpath/")))) {
+                    return $entry.Version
+                }
             }
         }
         return $null

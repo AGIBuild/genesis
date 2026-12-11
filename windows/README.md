@@ -111,7 +111,7 @@ Once installed via `install.ps1`, you can invoke `genesis` directly from any ter
 | `fullstack` | `.NET` + Web (`Node.js`/`pnpm`) + DB/API + AI coding agents + core engineering AI Skills |
 | `dotnet` | `.NET SDK`, `Visual Studio Professional`, `ILSpy`, `.NET` global tools, `VS Code`, `DBeaver`, `Bruno`, `Beyond Compare`, and architecture AI Skills |
 | `frontend` | `Node.js`, `pnpm`, `VS Code`, `Chrome`, `Cursor`, `Copilot CLI`, `modern-web-guidance`, `ambitious-ai`, `find-skills` |
-| `ai-creator` | All AI coding agents & workbenches + `FFmpeg`/`yt-dlp` + **all 8 global `ai-skills`** |
+| `ai-creator` | All AI coding agents & workbenches + `FFmpeg`/`yt-dlp` + **all 16 global `ai-skills`** |
 | `minimal` | `Git`, `ripgrep`, `gh`, `PowerShell`, `jq`, `fzf`, `fd`, `bat` |
 
 ### Built-in Software & Skill Categories ([catalog/software.json](./catalog/software.json))
@@ -121,7 +121,7 @@ Once installed via `install.ps1`, you can invoke `genesis` directly from any ter
 | `base` | `Git`, `ripgrep` |
 | `dotnet` | `.NET SDK`, `Visual Studio Professional`, `ILSpy`, `dotnet-ef`, `dotnet-outdated`, `dotnet-counters`, `dotnet-trace`, `dotnet-dump` |
 | `ai` | `GitHub Copilot CLI`, `Cursor`, `Cursor CLI`, `DeepSeek Harness`, `Bionic` |
-| `ai-skills` | `ambitious-ai`, `drawio-skill`, `ffmpeg-skill`, `find-skills`, `i-have-adhd`, `last30days`, `modern-web-guidance`, `openmotion` |
+| `ai-skills` | `ambitious-ai`, `archify`, `book-to-skill`, `dotnet-skills`, `drawio-skill`, `explainer-video-skills`, `ffmpeg-skill`, `find-skills`, `humanizer`, `i-have-adhd`, `last30days`, `modern-web-guidance`, `motion-skills`, `openmotion`, `ponytail`, `web-animation-skills` |
 | `dev` | `Node.js`, `pnpm`, `VS Code`, `DBeaver`, `Bruno`, `gh`, `Windows Terminal`, `JetBrainsMono Nerd Font`, `PowerShell`, `Beyond Compare`, `FFmpeg`, `yt-dlp`, `jq`, `fzf`, `fd`, `bat` |
 | `personal` | `1Password`, `Microsoft PowerToys`, `Google Chrome`, `NetEase Music` |
 

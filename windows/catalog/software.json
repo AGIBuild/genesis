@@ -178,6 +178,13 @@
     "desc": "检索、发现并安装开放生态中的 Agent Skills"
   },
   {
+    "id": "frontend-design",
+    "name": "frontend-design",
+    "profile": "ai-skills",
+    "npxSkill": "anthropics/skills#frontend-design",
+    "desc": "Anthropic 官方前端视觉设计与排版指南，告别千篇一律的模板风"
+  },
+  {
     "id": "humanizer",
     "name": "humanizer",
     "profile": "ai-skills",
@@ -190,6 +197,13 @@
     "profile": "ai-skills",
     "npxSkill": "ayghri/i-have-adhd#i-have-adhd",
     "desc": "ADHD 友好的行动优先、分步编号与跨轮状态保持输出模式"
+  },
+  {
+    "id": "impeccable",
+    "name": "impeccable",
+    "profile": "ai-skills",
+    "npxSkill": "pbakaus/impeccable#impeccable",
+    "desc": "工业级 UI/UX 审查、重构、打磨、动效与设计系统规范技能"
   },
   {
     "id": "last30days",
@@ -225,6 +239,13 @@
     "profile": "ai-skills",
     "npxSkill": "DietrichGebert/ponytail#*",
     "desc": "极简高级工程师模式：以最小代码改动、严格审查与仓库审计解决任务"
+  },
+  {
+    "id": "ui-ux-pro-max",
+    "name": "ui-ux-pro-max",
+    "profile": "ai-skills",
+    "npxSkill": "nextlevelbuilder/ui-ux-pro-max-skill#ui-ux-pro-max",
+    "desc": "跨平台 UI/UX 设计智能库（80 套风格、194 套配色、字体搭配与 141 条 UX 准则）"
   },
   {
     "id": "web-animation-skills",

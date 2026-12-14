@@ -29,7 +29,7 @@
     "profiles": ["base", "ai", "ai-skills"],
     "extraIds": ["node", "pnpm", "vscode", "gh", "windows-terminal", "nerd-font", "pwsh", "ffmpeg", "yt-dlp", "jq", "fzf", "fd", "bat"],
     "personalize": ["gitignore_global", "git_aliases", "git_workflow", "ps_readline", "ps_history", "ps_fzf_aliases", "pnpm_shortcuts", "editor_exts", "windows_dev_prefs"],
-    "desc": "AI 智能体与多模态创作者（AI 工作台全家桶 + FFmpeg/yt-dlp + 全部 16 个全局 AI Skills）"
+    "desc": "AI 智能体与多模态创作者（AI 工作台全家桶 + FFmpeg/yt-dlp + 全部 19 个全局 AI Skills）"
   },
   {
     "id": "minimal",

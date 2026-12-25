@@ -31,7 +31,7 @@ The interactive TUI walks through role selection and three stages:
 0. **Role Preset Selection**: Pick `fullstack`, `dotnet`, `frontend`, `ai-creator`, `minimal`, or `custom` (or pass `--profile <role>` on the CLI) to pre-check recommended items while keeping **100% interactive freedom** to check or uncheck any item.
 1. **Automated Software & AI Skills Installation**: Displays built-in categories (`base`, `dotnet`, `ai`, `ai-skills`, `dev`, `personal`, `shell`) and skips already installed tools/skills. Navigate with `↑`/`↓`, toggle items with `Space`, toggle a group with `g`, select all with `a`, and press `Enter` to install with live progress tracking.
 2. **Official Download Fallbacks**: Offers evergreen `.dmg` downloads or official download pages for any remaining uninstalled desktop apps.
-3. **Tool & System Personalization**: Applies modular Git aliases/workflows, Oh My Zsh plugins, Zsh history privacy, `.NET` environment & HTTPS dev certs, VS Code / Cursor extensions, and macOS Finder/keyboard developer defaults—without overwriting existing user files.
+3. **Tool & System Personalization**: Applies modular Git aliases/workflows, Oh My Zsh plugins, Zsh history privacy, `.NET` environment & HTTPS dev certs, VS Code / Grok Build extensions, and macOS Finder/keyboard developer defaults—without overwriting existing user files.
 
 ---
 
@@ -71,8 +71,8 @@ The interactive TUI walks through role selection and three stages:
 | Role | Focus |
 | :--- | :--- |
 | `fullstack` | `.NET` + Web (`Node.js`/`pnpm`) + Containers/DB + AI workbenches + core engineering AI Skills |
-| `dotnet` | `.NET SDK`, `ILSpy`, `.NET` global tools, `VS Code`, `OrbStack`, `DBeaver`, `Bruno`, `Beyond Compare`, `Copilot CLI`, `Cursor`, and architecture AI Skills |
-| `frontend` | `mise`, `Node.js`, `pnpm`, `VS Code`, `Chrome`, `Cursor`, `Copilot CLI`, `modern-web-guidance`, `ambitious-ai`, `find-skills` |
+| `dotnet` | `.NET SDK`, `.NET` global tools, `VS Code`, `OrbStack`, `DBeaver`, `Bruno`, `Beyond Compare`, `Copilot CLI`, `Grok Build`, and architecture AI Skills |
+| `frontend` | `mise`, `Node.js`, `pnpm`, `VS Code`, `Chrome`, `Grok Build`, `Copilot CLI`, `modern-web-guidance`, `ambitious-ai`, `find-skills` |
 | `ai-creator` | All AI coding agents & workbenches + `FFmpeg`/`yt-dlp` + **all 19 global `ai-skills`** |
 | `minimal` | `chezmoi`, `git`, `ripgrep`, `gh`, `jq`, `fzf`, `fd`, `bat` |
 
@@ -81,9 +81,9 @@ The interactive TUI walks through role selection and three stages:
 | Category | Included Highlights |
 | :--- | :--- |
 | `base` | `chezmoi`, `git`, `ripgrep` |
-| `dotnet` | `.NET SDK`, `ILSpy`, `dotnet-ef`, `dotnet-outdated`, `dotnet-counters`, `dotnet-trace`, `dotnet-dump` |
-| `ai` | `GitHub Copilot CLI`, `Cursor`, `Cursor CLI`, `DeepSeek Harness`, `Bionic` |
-| `ai-skills` | `ambitious-ai`, `archify`, `book-to-skill`, `dotnet-skills`, `drawio-skill`, `explainer-video-skills`, `ffmpeg-skill`, `find-skills`, `frontend-design`, `humanizer`, `i-have-adhd`, `impeccable`, `last30days`, `modern-web-guidance`, `motion-skills`, `openmotion`, `ponytail`, `ui-ux-pro-max`, `web-animation-skills` |
+| `dotnet` | `.NET SDK`, `dotnet-ef`, `dotnet-outdated`, `dotnet-counters`, `dotnet-trace`, `dotnet-dump` |
+| `ai` | `GitHub Copilot CLI`, `Grok Build`, `Cursor CLI`, `DeepSeek Harness`, `Splash` |
+| `ai-skills` | `ambitious-ai`, `archify`, `book-to-skill`, `dotnet-skills`, `drawio-skill`, `explainer-video-skills`, `ffmpeg-skill`, `find-skills`, `frontend-design`, `humanizer`, `i-have-adhd`, `impeccable`, `last30days`, `modern-web-guidance`, `motion-skills`, `openmotion`, `ponytail`, `web-animation-skills` |
 | `dev` | `mise`, `Node.js`, `pnpm`, `VS Code`, `OrbStack`, `DBeaver`, `Bruno`, `gh`, `iTerm2`, `JetBrainsMono Nerd Font`, `Beyond Compare`, `FFmpeg`, `yt-dlp`, `jq`, `fzf`, `fd`, `bat` |
 | `personal` | `1Password`, `Rectangle`, `Google Chrome`, `NetEase Music` |
 | `shell` | `Oh My Zsh` |
@@ -105,7 +105,7 @@ The interactive TUI walks through role selection and three stages:
 | `dotnet_env` | `shell & runtime` | Disables `.NET` CLI telemetry/banner and adds `~/.dotnet/tools` to `PATH` |
 | `dotnet_dev_certs` | `shell & runtime` | Generates and trusts the local ASP.NET Core HTTPS development certificate |
 | `mise_pnpm` | `shell & runtime` | Activates `mise` in Zsh and adds `pn` / `pnx` shortcuts |
-| `editor_exts` | `editor & system` | Installs declarative extensions from [catalog/editor-extensions.list](./catalog/editor-extensions.list) into VS Code / Cursor |
+| `editor_exts` | `editor & system` | Installs declarative extensions from [catalog/editor-extensions.list](./catalog/editor-extensions.list) into VS Code / Grok Build |
 | `macos_defaults` | `editor & system` | Shows Finder file extensions/path bar/status bar, disables external `.DS_Store`, and speeds up key repeat |
 
 ---

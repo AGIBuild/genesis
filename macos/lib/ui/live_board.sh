@@ -3,7 +3,6 @@
 # instead of static "Installing..." text, with sliding viewport support and sudo-prompt safety.
 
 LIVE_BOARD_ACTIVE=false
-LIVE_BOARD_DRAWN_LINES=0
 LIVE_BOARD_SCROLL_TOP=0
 LIVE_BOARD_COL1=24
 LIVE_BOARD_COL2=34
@@ -19,6 +18,14 @@ LIVE_ITEM_DETAILS=()
 LIVE_ITEM_TIMES=()
 LIVE_FAILURE_LOGS=()
 LIVE_BREW_CACHE_DIR=''
+LIVE_LBL_QUEUED=''
+LIVE_LBL_INSTALLED=''
+LIVE_LBL_FAILED=''
+LIVE_LBL_PW_WAIT=''
+LIVE_LBL_PW_HINT=''
+LIVE_LBL_INSTALLING=''
+LIVE_FOOT_KEY=''
+LIVE_FOOT_LINE=''
 
 live_board_is_tty() {
   [[ -t 1 ]]
@@ -33,12 +40,20 @@ live_board_init() {
   LIVE_ITEM_DETAILS=()
   LIVE_ITEM_TIMES=()
   LIVE_FAILURE_LOGS=()
-  LIVE_BOARD_DRAWN_LINES=0
+  tui_paint_reset
   LIVE_BOARD_SCROLL_TOP=0
   LIVE_BOARD_COL1=24
   LIVE_BOARD_COL2=34
   LIVE_BOARD_FOOTER_NOTE=''
   LIVE_BOARD_SPINNER_IDX=0
+  LIVE_LBL_QUEUED=$(i18n_t ui.badge.queued 'queued')
+  LIVE_LBL_INSTALLED=$(i18n_t ui.badge.installed 'installed')
+  LIVE_LBL_FAILED=$(i18n_t ui.badge.failed 'failed')
+  LIVE_LBL_PW_WAIT=$(i18n_t ui.live.password_wait 'waiting for macOS password')
+  LIVE_LBL_PW_HINT=$(i18n_t ui.live.password_hint 'enter sudo password below')
+  LIVE_LBL_INSTALLING=$(i18n_t ui.live.installing 'installing...')
+  LIVE_FOOT_KEY=''
+  LIVE_FOOT_LINE=''
 
   for idx in "$@"; do
     local name
@@ -49,7 +64,7 @@ live_board_init() {
     LIVE_ITEM_STATES+=('queued')
     LIVE_ITEM_DETAILS+=('')
     LIVE_ITEM_TIMES+=('')
-    w=$(tui_display_width "$name")
+    tui_width_into w "$name"
     if ((w + 2 > LIVE_BOARD_COL1)); then LIVE_BOARD_COL1=$((w + 2)); fi
     if ((LIVE_BOARD_COL1 > 32)); then LIVE_BOARD_COL1=32; fi
   done
@@ -89,7 +104,7 @@ live_board_draw() {
   local i done_count=0 fail_count=0 cur_name=''
   local term_h budget start_row=0 end_row=$LIVE_ITEMS_TOTAL
   local spin=${LIVE_BOARD_SPIN_FRAMES[LIVE_BOARD_SPINNER_IDX]}
-  local icon name_col badge plain_badge name_w badge_w name_pad badge_pad right_info
+  local icon name_col badge plain_badge name_w badge_w name_pad badge_pad name_sp badge_sp right_info
 
   for ((i = 0; i < LIVE_ITEMS_TOTAL; i++)); do
     case ${LIVE_ITEM_STATES[i]} in
@@ -99,7 +114,8 @@ live_board_draw() {
     esac
   done
 
-  term_h=$(tui_terminal_rows)
+  tui_refresh_size
+  term_h=$TUI_ROWS
   if ((LIVE_ITEMS_TOTAL > 0 && term_h > 0 && LIVE_ITEMS_TOTAL + 3 > term_h)); then
     budget=$((term_h - 4))
     if ((budget < 5)); then budget=5; fi
@@ -118,27 +134,13 @@ live_board_draw() {
     fi
   fi
 
-  if ((LIVE_BOARD_DRAWN_LINES > 0)); then
-    printf '\033[%dA\r' "$LIVE_BOARD_DRAWN_LINES"
-  fi
-  LIVE_BOARD_DRAWN_LINES=0
-
+  TUI_FRAME=()
   if ((start_row > 0)); then
-    printf '\033[2K  %s%s%s\n' "$C_DIM" "$(i18n_t ui.live.earlier '↑ {0} earlier item(s)' "$start_row")" "$C_RESET"
-    LIVE_BOARD_DRAWN_LINES=$((LIVE_BOARD_DRAWN_LINES + 1))
+    TUI_FRAME+=("  ${C_DIM}$(i18n_t ui.live.earlier '↑ {0} earlier item(s)' "$start_row")${C_RESET}")
   fi
-
-  local lbl_queued lbl_installed lbl_failed lbl_pw_wait lbl_pw_hint lbl_installing
-  lbl_queued=$(i18n_t ui.badge.queued 'queued')
-  lbl_installed=$(i18n_t ui.badge.installed 'installed')
-  lbl_failed=$(i18n_t ui.badge.failed 'failed')
-  lbl_pw_wait=$(i18n_t ui.live.password_wait 'waiting for macOS password')
-  lbl_pw_hint=$(i18n_t ui.live.password_hint 'enter sudo password below')
-  lbl_installing=$(i18n_t ui.live.installing 'installing...')
 
   for ((i = start_row; i < end_row; i++)); do
-    printf '\033[2K'
-    name_w=$(tui_display_width "${LIVE_ITEM_NAMES[i]}")
+    tui_width_into name_w "${LIVE_ITEM_NAMES[i]}"
     name_pad=$((LIVE_BOARD_COL1 - name_w))
     if ((name_pad < 1)); then name_pad=1; fi
 
@@ -146,68 +148,68 @@ live_board_draw() {
       queued)
         icon="${C_DIM}[·]${C_RESET}"
         name_col="${C_DIM}${LIVE_ITEM_NAMES[i]}${C_RESET}"
-        plain_badge="$lbl_queued"
-        badge="${C_DIM}${lbl_queued}${C_RESET}"
+        plain_badge="$LIVE_LBL_QUEUED"
+        badge="${C_DIM}${LIVE_LBL_QUEUED}${C_RESET}"
         right_info="${C_DIM}[${LIVE_ITEM_SPECS[i]}]${C_RESET}"
         ;;
       running)
         icon="${C_CYAN_BOLD}[${spin}]${C_RESET}"
         name_col="${C_CYAN_BOLD}${LIVE_ITEM_NAMES[i]}${C_RESET}"
-        plain_badge="${LIVE_ITEM_DETAILS[i]:-$lbl_installing}"
+        plain_badge="${LIVE_ITEM_DETAILS[i]:-$LIVE_LBL_INSTALLING}"
         badge="${C_YELLOW}${plain_badge}${C_RESET}"
         right_info="${C_CYAN}${LIVE_ITEM_TIMES[i]}${C_RESET} ${C_DIM}[${LIVE_ITEM_SPECS[i]}]${C_RESET}"
         ;;
       password)
         icon="${C_YELLOW}[!]${C_RESET}"
         name_col="${C_BOLD}${LIVE_ITEM_NAMES[i]}${C_RESET}"
-        plain_badge="$lbl_pw_wait"
+        plain_badge="$LIVE_LBL_PW_WAIT"
         badge="${C_YELLOW}${plain_badge}${C_RESET}"
-        right_info="${C_YELLOW}${lbl_pw_hint}${C_RESET}"
+        right_info="${C_YELLOW}${LIVE_LBL_PW_HINT}${C_RESET}"
         ;;
       done)
         icon="${C_GREEN}[✓]${C_RESET}"
         name_col="${C_GREEN}${LIVE_ITEM_NAMES[i]}${C_RESET}"
-        plain_badge="${lbl_installed} · ${LIVE_ITEM_DETAILS[i]}"
-        badge="$(theme_badge_installed "${LIVE_ITEM_DETAILS[i]}")"
+        plain_badge="${LIVE_LBL_INSTALLED} · ${LIVE_ITEM_DETAILS[i]}"
+        badge="${C_GREEN}${LIVE_LBL_INSTALLED}${C_RESET} · ${C_CYAN}${LIVE_ITEM_DETAILS[i]}${C_RESET}"
         right_info="${C_DIM}(${LIVE_ITEM_TIMES[i]})${C_RESET}"
         ;;
       failed)
         icon="${C_RED}[✗]${C_RESET}"
         name_col="${C_RED}${LIVE_ITEM_NAMES[i]}${C_RESET}"
-        plain_badge="${lbl_failed} · ${LIVE_ITEM_DETAILS[i]}"
+        plain_badge="${LIVE_LBL_FAILED} · ${LIVE_ITEM_DETAILS[i]}"
         badge="${C_RED}${plain_badge}${C_RESET}"
         right_info="${C_DIM}(${LIVE_ITEM_TIMES[i]})${C_RESET}"
         ;;
     esac
 
-    badge_w=$(tui_display_width "$plain_badge")
+    tui_width_into badge_w "$plain_badge"
     badge_pad=$((LIVE_BOARD_COL2 - badge_w))
     if ((badge_pad < 1)); then badge_pad=1; fi
 
-    printf '  %s %s%*s%s%*s%s\n' \
-      "$icon" "$name_col" "$name_pad" '' "$badge" "$badge_pad" '' "$right_info"
-    LIVE_BOARD_DRAWN_LINES=$((LIVE_BOARD_DRAWN_LINES + 1))
+    printf -v name_sp '%*s' "$name_pad" ''
+    printf -v badge_sp '%*s' "$badge_pad" ''
+    TUI_FRAME+=("  ${icon} ${name_col}${name_sp}${badge}${badge_sp}${right_info}")
   done
 
   if ((end_row < LIVE_ITEMS_TOTAL)); then
-    printf '\033[2K  %s%s%s\n' "$C_DIM" "$(i18n_t ui.live.remaining '↓ {0} remaining item(s)' "$((LIVE_ITEMS_TOTAL - end_row))")" "$C_RESET"
-    LIVE_BOARD_DRAWN_LINES=$((LIVE_BOARD_DRAWN_LINES + 1))
+    TUI_FRAME+=("  ${C_DIM}$(i18n_t ui.live.remaining '↓ {0} remaining item(s)' "$((LIVE_ITEMS_TOTAL - end_row))")${C_RESET}")
   fi
 
-  printf '\033[2K'
   if [[ -n $LIVE_BOARD_FOOTER_NOTE ]]; then
-    printf '  %s%s %s%s\n' "$C_BLUE_BOLD" "$spin" "$LIVE_BOARD_FOOTER_NOTE" "$C_RESET"
-  elif [[ -n $cur_name ]]; then
-    printf '  %s%s%s · %s%s%s · %s%s%s\n' \
-      "$C_CYAN_BOLD" "$(i18n_t ui.live.progress 'Progress: {0}/{1} installed' "$done_count" "$LIVE_ITEMS_TOTAL")" "$C_RESET" \
-      "$C_DIM" "$(i18n_t ui.live.failed_count '{0} failed' "$fail_count")" "$C_RESET" \
-      "$C_CYAN" "$(i18n_t ui.live.active 'active: {0}' "$cur_name")" "$C_RESET"
+    TUI_FRAME+=("  ${C_BLUE_BOLD}${spin} ${LIVE_BOARD_FOOTER_NOTE}${C_RESET}")
   else
-    printf '  %s%s%s · %s%s%s\n' \
-      "$C_GREEN" "$(i18n_t ui.live.completed 'Completed: {0}/{1} installed' "$done_count" "$LIVE_ITEMS_TOTAL")" "$C_RESET" \
-      "$C_DIM" "$(i18n_t ui.live.failed_count '{0} failed' "$fail_count")" "$C_RESET"
+    local foot_key="${done_count}|${fail_count}|${cur_name}"
+    if [[ $foot_key != "$LIVE_FOOT_KEY" ]]; then
+      LIVE_FOOT_KEY=$foot_key
+      if [[ -n $cur_name ]]; then
+        LIVE_FOOT_LINE="  ${C_CYAN_BOLD}$(i18n_t ui.live.progress 'Progress: {0}/{1} installed' "$done_count" "$LIVE_ITEMS_TOTAL")${C_RESET} · ${C_DIM}$(i18n_t ui.live.failed_count '{0} failed' "$fail_count")${C_RESET} · ${C_CYAN}$(i18n_t ui.live.active 'active: {0}' "$cur_name")${C_RESET}"
+      else
+        LIVE_FOOT_LINE="  ${C_GREEN}$(i18n_t ui.live.completed 'Completed: {0}/{1} installed' "$done_count" "$LIVE_ITEMS_TOTAL")${C_RESET} · ${C_DIM}$(i18n_t ui.live.failed_count '{0} failed' "$fail_count")${C_RESET}"
+      fi
+    fi
+    TUI_FRAME+=("$LIVE_FOOT_LINE")
   fi
-  LIVE_BOARD_DRAWN_LINES=$((LIVE_BOARD_DRAWN_LINES + 1))
+  tui_paint
 }
 
 # Inspects the live kernel process tree of the installer child process.
@@ -438,7 +440,7 @@ live_board_run_cmd() {
       else
         if $paused_for_pw; then
           paused_for_pw=false
-          LIVE_BOARD_DRAWN_LINES=0
+          tui_paint_reset
           printf '\033[?25l\033[?7l'
         fi
         LIVE_ITEM_STATES[item_idx]='running'
@@ -453,7 +455,7 @@ live_board_run_cmd() {
   trap - INT TERM
 
   if $paused_for_pw; then
-    LIVE_BOARD_DRAWN_LINES=0
+    tui_paint_reset
     printf '\033[?25l\033[?7l'
   fi
 

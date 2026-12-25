@@ -384,7 +384,7 @@ p13n_apply_mise_pnpm() {
   p13n_content_mise_pnpm > "$HOME/.config/genesis/zsh.d/40-mise-pnpm.zsh"
 }
 
-# --- #16: VS Code / Cursor Core Full-Stack Extensions ---
+# --- #16: VS Code / Grok Build Core Full-Stack Extensions ---
 p13n_find_vscode_cli() {
   if command -v code >/dev/null 2>&1; then
     command -v code
@@ -397,28 +397,28 @@ p13n_find_vscode_cli() {
   fi
 }
 
-p13n_find_cursor_cli() {
-  if command -v cursor >/dev/null 2>&1; then
-    command -v cursor
-  elif [[ -x '/Applications/Cursor.app/Contents/Resources/app/bin/cursor' ]]; then
-    printf '/Applications/Cursor.app/Contents/Resources/app/bin/cursor\n'
-  elif [[ -x "$HOME/Applications/Cursor.app/Contents/Resources/app/bin/cursor" ]]; then
-    printf '%s\n' "$HOME/Applications/Cursor.app/Contents/Resources/app/bin/cursor"
+p13n_find_grok_build_cli() {
+  if command -v grok-build >/dev/null 2>&1; then
+    command -v grok-build
+  elif [[ -x '/Applications/Grok Build.app/Contents/Resources/app/bin/grok-build' ]]; then
+    printf '/Applications/Grok Build.app/Contents/Resources/app/bin/grok-build\n'
+  elif [[ -x "$HOME/Applications/Grok Build.app/Contents/Resources/app/bin/grok-build" ]]; then
+    printf '%s\n' "$HOME/Applications/Grok Build.app/Contents/Resources/app/bin/grok-build"
   else
     return 1
   fi
 }
 
 p13n_state_editor_exts() {
-  local code_bin='' cursor_bin='' line ext_id target_editors installed_code='' installed_cursor=''
+  local code_bin='' grok_bin='' line ext_id target_editors installed_code='' installed_grok=''
   code_bin=$(p13n_find_vscode_cli) || code_bin=''
-  cursor_bin=$(p13n_find_cursor_cli) || cursor_bin=''
-  if [[ -z $code_bin && -z $cursor_bin ]]; then
-    printf 'unavailable:VS Code / Cursor not installed\n'
+  grok_bin=$(p13n_find_grok_build_cli) || grok_bin=''
+  if [[ -z $code_bin && -z $grok_bin ]]; then
+    printf 'unavailable:VS Code / Grok Build not installed\n'
     return 0
   fi
   [[ -n $code_bin ]] && { installed_code=$("$code_bin" --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]') || installed_code=''; }
-  [[ -n $cursor_bin ]] && { installed_cursor=$("$cursor_bin" --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]') || installed_cursor=''; }
+  [[ -n $grok_bin ]] && { installed_grok=$("$grok_bin" --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]') || installed_grok=''; }
 
   while IFS= read -r line || [[ -n $line ]]; do
     line=$(catalog_trim "$line")
@@ -433,7 +433,7 @@ p13n_state_editor_exts() {
       printf 'missing\n'
       return 0
     fi
-    if [[ -n $cursor_bin && $target_editors == all ]] && ! grep -Fxq "$ext_lower" <<< "$installed_cursor"; then
+    if [[ -n $grok_bin && $target_editors == all ]] && ! grep -Fxq "$ext_lower" <<< "$installed_grok"; then
       printf 'missing\n'
       return 0
     fi
@@ -443,13 +443,13 @@ p13n_state_editor_exts() {
 }
 
 p13n_apply_editor_exts() {
-  local code_bin='' cursor_bin='' line ext_id target_editors installed_code='' installed_cursor='' rc=0
+  local code_bin='' grok_bin='' line ext_id target_editors installed_code='' installed_grok='' rc=0
   code_bin=$(p13n_find_vscode_cli) || code_bin=''
-  cursor_bin=$(p13n_find_cursor_cli) || cursor_bin=''
-  [[ -n $code_bin || -n $cursor_bin ]] || return 1
+  grok_bin=$(p13n_find_grok_build_cli) || grok_bin=''
+  [[ -n $code_bin || -n $grok_bin ]] || return 1
 
   [[ -n $code_bin ]] && { installed_code=$("$code_bin" --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]') || installed_code=''; }
-  [[ -n $cursor_bin ]] && { installed_cursor=$("$cursor_bin" --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]') || installed_cursor=''; }
+  [[ -n $grok_bin ]] && { installed_grok=$("$grok_bin" --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]') || installed_grok=''; }
 
   while IFS= read -r line || [[ -n $line ]]; do
     line=$(catalog_trim "$line")
@@ -463,8 +463,8 @@ p13n_apply_editor_exts() {
     if [[ -n $code_bin ]] && ! grep -Fxq "$ext_lower" <<< "$installed_code"; then
       "$code_bin" --install-extension "$ext_id" --force || rc=1
     fi
-    if [[ -n $cursor_bin && $target_editors == all ]] && ! grep -Fxq "$ext_lower" <<< "$installed_cursor"; then
-      "$cursor_bin" --install-extension "$ext_id" --force || rc=1
+    if [[ -n $grok_bin && $target_editors == all ]] && ! grep -Fxq "$ext_lower" <<< "$installed_grok"; then
+      "$grok_bin" --install-extension "$ext_id" --force || rc=1
     fi
   done < "$P13N_ROOT_DIR/catalog/editor-extensions.list"
 
@@ -524,7 +524,7 @@ p13n_register_configs() {
     'Zsh 自动激活 mise 多版本环境并配置 pn / pnx 快捷别名' true p13n_state_mise_pnpm p13n_apply_mise_pnpm
 
   # Group: editor & system (#16, #17)
-  registry_register_config editor_exts 'editor & system' 'VS Code / Cursor Exts' \
+  registry_register_config editor_exts 'editor & system' 'VS Code / Grok Build Exts' \
     '一键补齐 C# Dev Kit、ESLint、Prettier、GitLens 等核心扩展' true p13n_state_editor_exts p13n_apply_editor_exts
   registry_register_config macos_defaults 'editor & system' 'macOS Dev Defaults' \
     'Finder 显示扩展名/路径栏/状态栏、禁外部盘 .DS_Store、键盘加速' true p13n_state_macos_defaults p13n_apply_macos_defaults

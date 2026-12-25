@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | 
 0. **角色預設選擇（Role Preset）**：可互動選擇 `fullstack`、`dotnet`、`frontend`、`ai-creator`、`minimal` 或 `custom`（亦可於命令列直接傳入 `--profile <角色>`），自動預勾選推薦項目，同時**完整呈現全部軟體與 AI Skills 供你自由勾選或取消**。
 1. **自動安裝軟體與 AI Skills**：列出內建分類（`base`、`dotnet`、`ai`、`ai-skills`、`dev`、`personal`、`shell`），自動略過本機已安裝工具與已追蹤 Skill；使用 `↑`/`↓` 移動、`Space` 單選、`g` 整組切換、`a` 全選、`Enter` 執行，並即時顯示安裝進度看板。
 2. **官方下載備援**：針對仍未安裝的桌面應用程式，可按需勾選自動下載開啟官方常青 `.dmg` 或官方下載頁。
-3. **工具設定與系統個人化**：按需啟用 Git 別名與工作流程、Oh My Zsh 外掛與歷史隱私過濾、`.NET` 環境與開發憑證、VS Code / Cursor 延伸模組及 macOS 開發者系統偏好。本機既有設定檔一律保留不覆寫。
+3. **工具設定與系統個人化**：按需啟用 Git 別名與工作流程、Oh My Zsh 外掛與歷史隱私過濾、`.NET` 環境與開發憑證、VS Code / Grok Build 延伸模組及 macOS 開發者系統偏好。本機既有設定檔一律保留不覆寫。
 
 ---
 
@@ -81,9 +81,9 @@ curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | 
 | 分類 | 代表項目 |
 | :--- | :--- |
 | `base` | `chezmoi`、`git`、`ripgrep` |
-| `dotnet` | `.NET SDK`、`ILSpy`、`dotnet-ef`、`dotnet-outdated`、`dotnet-counters`、`dotnet-trace`、`dotnet-dump` |
-| `ai` | `GitHub Copilot CLI`、`Cursor`、`Cursor CLI`、`DeepSeek Harness`、`Bionic` |
-| `ai-skills` | `ambitious-ai`、`archify`、`book-to-skill`、`dotnet-skills`、`drawio-skill`、`explainer-video-skills`、`ffmpeg-skill`、`find-skills`、`frontend-design`、`humanizer`、`i-have-adhd`、`impeccable`、`last30days`、`modern-web-guidance`、`motion-skills`、`openmotion`、`ponytail`、`ui-ux-pro-max`、`web-animation-skills` |
+| `dotnet` | `.NET SDK`、`dotnet-ef`、`dotnet-outdated`、`dotnet-counters`、`dotnet-trace`、`dotnet-dump` |
+| `ai` | `GitHub Copilot CLI`、`Grok Build`、`Cursor CLI`、`DeepSeek Harness`、`Splash` |
+| `ai-skills` | `ambitious-ai`、`archify`、`book-to-skill`、`dotnet-skills`、`drawio-skill`、`explainer-video-skills`、`ffmpeg-skill`、`find-skills`、`frontend-design`、`humanizer`、`i-have-adhd`、`impeccable`、`last30days`、`modern-web-guidance`、`motion-skills`、`openmotion`、`ponytail`、`web-animation-skills` |
 | `dev` | `mise`、`Node.js`、`pnpm`、`VS Code`、`OrbStack`、`DBeaver`、`Bruno`、`gh`、`iTerm2`、`JetBrainsMono Nerd Font`、`Beyond Compare`、`FFmpeg`、`yt-dlp`、`jq`、`fzf`、`fd`、`bat` |
 | `personal` | `1Password`、`Rectangle`、`Google Chrome`、`網易雲音樂` |
 | `shell` | `Oh My Zsh` |
@@ -105,7 +105,7 @@ curl -fsSL https://raw.githubusercontent.com/AGIBuild/genesis/main/install.sh | 
 | `dotnet_env` | `shell & runtime` | 預設關閉 `.NET` CLI 遙測與啟動橫幅，自動將 `~/.dotnet/tools` 加入 `PATH` |
 | `dotnet_dev_certs` | `shell & runtime` | 產生並信任本機 ASP.NET Core HTTPS 開發憑證 |
 | `mise_pnpm` | `shell & runtime` | 在 Zsh 中自動啟用 `mise` 並設定 `pn` / `pnx` 快捷別名 |
-| `editor_exts` | `editor & system` | 依 [editor-extensions.list](../../macos/catalog/editor-extensions.list) 為 VS Code / Cursor 補齊核心延伸模組 |
+| `editor_exts` | `editor & system` | 依 [editor-extensions.list](../../macos/catalog/editor-extensions.list) 為 VS Code / Grok Build 補齊核心延伸模組 |
 | `macos_defaults` | `editor & system` | Finder 顯示副檔名/路徑列/狀態列、禁止外接磁碟產生 `.DS_Store`、加快鍵盤重複輸入速率 |
 
 ---

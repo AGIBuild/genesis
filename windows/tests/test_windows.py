@@ -92,12 +92,12 @@ Register-GenesisDefaultWindowsPlugins -ScriptRoot (Resolve-Path ./windows).Path
 $cat = Read-GenesisCatalog -Path ./windows/catalog/software.json
 $profiles = Get-GenesisCatalogProfiles -Catalog $cat
 if (($profiles -join ',') -ne 'base,dotnet,ai,ai-skills,dev,personal') { throw "Unexpected profiles: $profiles" }
-$selected = Select-GenesisCatalogItems -Catalog $cat -OnlyIds @('git,dotnet-sdk,visualstudio,dotnet-ef,copilot-cli,cursor,cursor-cli,deepseek-harness,bionic,beyond-compare,ffmpeg,yt-dlp,1password,chrome')
-if (($selected.Id -join ',') -ne 'git,dotnet-sdk,visualstudio,dotnet-ef,copilot-cli,cursor,cursor-cli,deepseek-harness,bionic,beyond-compare,ffmpeg,yt-dlp,1password,chrome') { throw 'OnlyIds selection failed' }
+$selected = Select-GenesisCatalogItems -Catalog $cat -OnlyIds @('git,dotnet-sdk,visualstudio,dotnet-ef,copilot-cli,cursor,cursor-cli,deepseek-harness,beyond-compare,ffmpeg,yt-dlp,1password,chrome')
+if (($selected.Id -join ',') -ne 'git,dotnet-sdk,visualstudio,dotnet-ef,copilot-cli,cursor,cursor-cli,deepseek-harness,beyond-compare,ffmpeg,yt-dlp,1password,chrome') { throw 'OnlyIds selection failed' }
 if ((Resolve-GenesisInstallChannel -Item $selected[3] -AppSource 'Winget') -ne 'dotnet-tool') { throw 'Expected dotnet-tool channel' }
 if ((Resolve-GenesisInstallChannel -Item $selected[6] -AppSource 'Winget') -ne 'ps-script') { throw 'Expected ps-script channel for cursor-cli on Windows' }
 if ((Resolve-GenesisInstallChannel -Item $selected[6] -AppSource 'Official') -ne 'website') { throw 'Expected website fallback for cursor-cli with Official app source' }
-$chrome = $selected[13]
+$chrome = $selected[12]
 if ((Resolve-GenesisInstallChannel -Item $chrome -AppSource 'Winget') -ne 'winget') { throw 'Expected winget channel' }
 if ((Resolve-GenesisInstallChannel -Item $chrome -AppSource 'Official') -ne 'website') { throw 'Expected website channel' }
 
@@ -139,6 +139,76 @@ try {
 Write-Output 'Domain & OCP plugin tests passed'
 ''')
         self.assertIn("Domain & OCP plugin tests passed", out)
+
+    def test_tui_repaint_rewrites_only_changed_lines(self):
+        # Verify diff-only repaint, height-shrink cleanup, horizontal resize repaint, and end-to-end menu/live-board paths.
+        out = self.run_ps(r'''
+$ErrorActionPreference = 'Stop'
+. ./windows/lib/I18n.ps1
+. ./windows/lib/ConsoleUI.ps1
+Initialize-GenesisI18n -ScriptRoot (Resolve-Path ./windows).Path -Lang 'en'
+$theme = Get-GenesisTheme
+
+# 1. Diff-only update, height shrink (CSI J), and horizontal width resize (full repaint)
+Reset-GenesisPaint
+Write-GenesisFrame -Lines @('aaa', 'bbb', 'ccc') -Width 80 -Height 24
+[Console]::Write('|DIFF|')
+Write-GenesisFrame -Lines @('aaa', 'BBB', 'ccc') -Width 80 -Height 24
+[Console]::Write('|SHRINK|')
+Write-GenesisFrame -Lines @('aaa', 'BBB') -Width 80 -Height 24
+[Console]::Write('|RESIZE|')
+Write-GenesisFrame -Lines @('aaa', 'BBB') -Width 120 -Height 24
+[Console]::Write('|MENU|')
+
+# 2. End-to-end Invoke-GenesisCheckboxMenu navigation: static installed row painted once, zero CSI 2K
+$env:GENESIS_TUI_HEIGHT = '24'
+$env:GENESIS_TUI_WIDTH = '100'
+$navKeys = [Collections.Generic.Queue[string]]::new()
+foreach ($k in @('DOWN', 'DOWN', 'DOWN', 'UP', 'QUIT')) { $navKeys.Enqueue($k) }
+function Read-GenesisKeyPress { return $navKeys.Dequeue() }
+$rows = @(
+    [pscustomobject]@{ Type = 'group'; RawGroup = 'base'; Label = 'base'; Source = ''; Extra = ''; Item = $null; Preselected = $false },
+    [pscustomobject]@{ Type = 'installed'; RawGroup = 'base'; Label = 'StaticGit'; Source = 'VCS'; Extra = '2.47.1'; Item = $null; Preselected = $false },
+    [pscustomobject]@{ Type = 'selectable'; RawGroup = 'base'; Label = 'ToolA'; Source = 'Desc A'; Extra = ''; Item = 'a'; Preselected = $false },
+    [pscustomobject]@{ Type = 'selectable'; RawGroup = 'base'; Label = 'ToolB'; Source = 'Desc B'; Extra = ''; Item = 'b'; Preselected = $false }
+)
+[void](Invoke-GenesisCheckboxMenu -Rows $rows -Theme $theme -HeaderKey 'ui.stage.auto.windows' -HeaderFallback 'Auto')
+[Console]::Write('|LIVE|')
+
+# 3. End-to-end Draw-GenesisLiveBoard horizontal resize triggers full repaint of unchanged rows
+$script:GenesisLiveBoard.Active = $true
+$script:GenesisLiveBoard.ScrollTop = 0
+$script:GenesisLiveBoard.Col1 = 20
+$script:GenesisLiveBoard.Col2 = 24
+$script:GenesisLiveBoard.FooterNote = ''
+$script:GenesisLiveBoard.SpinIdx = 0
+$script:GenesisLiveBoard.Items = @(
+    [pscustomobject]@{ Name = 'StaticRow'; Spec = 'winget:a'; State = 'done'; Detail = '1.0'; Elapsed = '1s' },
+    [pscustomobject]@{ Name = 'ActiveRow'; Spec = 'winget:b'; State = 'running'; Detail = 'installing...'; Elapsed = '2s' }
+)
+Reset-GenesisPaint
+$env:GENESIS_TUI_WIDTH = '80'
+Draw-GenesisLiveBoard -FocusIndex 1
+[Console]::Write('|LIVE_WIDER|')
+$env:GENESIS_TUI_WIDTH = '120'
+Draw-GenesisLiveBoard -FocusIndex 1
+[Console]::Write('|END|')
+''')
+        diff_seg = out.split("|DIFF|")[1].split("|SHRINK|")[0]
+        shrink_seg = out.split("|SHRINK|")[1].split("|RESIZE|")[0]
+        resize_seg = out.split("|RESIZE|")[1].split("|MENU|")[0]
+        menu_seg = out.split("|MENU|")[1].split("|LIVE|")[0]
+        live_wider_seg = out.split("|LIVE_WIDER|")[1].split("|END|")[0]
+
+        self.assertIn("BBB", diff_seg)
+        self.assertNotIn("aaa", diff_seg)
+        self.assertNotIn("ccc", diff_seg)
+        self.assertIn("\x1b[J", shrink_seg)
+        self.assertIn("aaa", resize_seg)
+        self.assertIn("BBB", resize_seg)
+        self.assertEqual(menu_seg.count("StaticGit"), 1)
+        self.assertIn("StaticRow", live_wider_seg)
+        self.assertNotIn("\x1b[2K", out)
 
     def test_winget_export_versions_arrow_space_tui_colors_and_fault_isolation(self):
         out = self.run_ps(r'''

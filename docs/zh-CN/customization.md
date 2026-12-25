@@ -113,4 +113,4 @@ GENESIS 绝不覆盖用户已有的点文件。基础模板采用 `noclobber` �
 1. **领域层（Domain — `lib/domain/` · `Domain.ps1` / `Registry.ps1`）**：负责软件清单解析、分组/ID 过滤，以及安装器、检测器和配置目标的策略注册表。
 2. **用例层（Use Cases — `lib/usecases/` · `UseCases.ps1`）**：编排 `plan`、`apply`/`install`、`check` 及三阶段交互式向导流程，不直接耦合具体系统命令或终端 UI。
 3. **适配器层（Adapters — `lib/adapters/` · `Adapters.ps1` / `Personalization.ps1`）**：封装各平台包管理器（`apt`、`brew`、`winget`、`gh-release`、`dotnet-tool`）、`noclobber` 点文件与 `~/.config/genesis/` 配置策略。
-4. **界面与展示层（UI & Presenter — `lib/ui/` · `ConsoleUI.ps1`）**：提供纯键盘驱动的交互式勾选器、实时安装进度看板与结构化命令行输出。
+4. **界面与展示层（UI & Presenter — `shared/` · `lib/ui/` · `ConsoleUI.ps1`）**：提供纯键盘驱动的交互式勾选器、实时安装进度看板与结构化命令行输出。

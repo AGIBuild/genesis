@@ -29,10 +29,8 @@ class MacOSSetupTest(unittest.TestCase):
             self.mac,
             ignore=shutil.ignore_patterns("tests", "__pycache__"),
         )
-        shutil.copytree(
-            Path(__file__).resolve().parents[2] / "locales",
-            root / "locales",
-        )
+        for shared_dir in ("locales", "shared"):
+            shutil.copytree(Path(__file__).resolve().parents[2] / shared_dir, root / shared_dir)
         (self.mac / "catalog/software.list").write_text(
             "chezmoi       | chezmoi            | base     | brew:chezmoi                               | formula:chezmoi              | -                            | -                           | 点文件配置管理工具\n"
             "git           | Git                | base     | brew:git                                   | formula:git                  | -                            | -                           | 分布式版本控制系统\n"
@@ -157,14 +155,14 @@ elif [[ $1 == "--install-extension" ]]; then
   echo "code-ext:$2" >> "$LOG"
 fi
 ''',
-            "cursor": r'''
-state_file="$HOME/cursor-exts.state"
+            "grok-build": r'''
+state_file="$HOME/grok-build-exts.state"
 touch "$state_file"
 if [[ $1 == "--list-extensions" ]]; then
   cat "$state_file"
 elif [[ $1 == "--install-extension" ]]; then
   echo "$2" >> "$state_file"
-  echo "cursor-ext:$2" >> "$LOG"
+  echo "grok-build-ext:$2" >> "$LOG"
 fi
 ''',
             "git": r'''
@@ -333,8 +331,8 @@ touch "$target/oh-my-zsh.sh"
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         for expected in (
-            ".NET SDK", "ILSpy", "dotnet-ef", "dotnet-outdated-tool", "dotnet-counters", "dotnet-trace", "dotnet-dump",
-            "GitHub Copilot CLI", "Cursor", "Cursor CLI", "DeepSeek Harness", "Bionic",
+            ".NET SDK", "dotnet-ef", "dotnet-outdated-tool", "dotnet-counters", "dotnet-trace", "dotnet-dump",
+            "GitHub Copilot CLI", "Grok Build", "Cursor CLI", "DeepSeek Harness", "Splash",
             "Node.js", "pnpm", "OrbStack", "DBeaver Community", "Bruno", "GitHub CLI", "iTerm2",
             "Beyond Compare", "FFmpeg", "yt-dlp", "jq", "fzf", "fd", "bat", "1Password",
         ):
@@ -411,6 +409,8 @@ touch "$target/oh-my-zsh.sh"
             ("Git user.email:", b"novo@example.com\n"),
         ], extra_env={"SIMULATE_PROGRESS": "1", "LANG": "zh_CN.UTF-8", "GENESIS_LANG": "en"})
         plain = strip_ansi(raw)
+        # Menus and the live board repaint changed lines only (clear-then-redraw flickers).
+        self.assertNotIn("\x1b[2K", raw)
         auto_part, rest = plain.split("==> 2. Official downloads")
         manual_part, config_part = rest.split("==> 3. Tool & System Personalization")
 
@@ -467,6 +467,29 @@ touch "$target/oh-my-zsh.sh"
         )
         self.assertNotIn("\x1b[32m", no_color_raw)
         self.assertIn("Setup stopped.", no_color_raw)
+
+    def test_tui_navigation_repaints_only_changed_lines(self):
+        # Ten Down presses must never clear-then-redraw (flicker): unchanged rows are painted exactly once.
+        raw = self.run_wizard_steps([
+            ("Role preset:", b"\r"),
+            ("Selected: 0/6", b"\x1b[B" * 10 + b"\x1b"),
+        ])
+        self.assertNotIn("\x1b[2K", raw)
+        self.assertEqual(strip_ansi(raw).count("[✓] Git"), 1)
+        self.assertIn("Setup stopped.", strip_ansi(raw))
+
+        # Scrolling a constrained viewport changes frame height (more above / more below) and cleans up with CSI J.
+        scroll_raw = self.run_wizard_steps(
+            [
+                ("Role preset:", b"\r"),
+                ("more below", b"\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B"),
+                ("more above", b"\x1b"),
+            ],
+            extra_env={"GENESIS_TUI_HEIGHT": "10", "GENESIS_TUI_WIDTH": "80"},
+        )
+        self.assertNotIn("\x1b[2K", scroll_raw)
+        self.assertIn("\x1b[J", scroll_raw)
+        self.assertIn("Setup stopped.", strip_ansi(scroll_raw))
 
     def test_personalization_suite_pro_git_aliases_shell_modules_and_macos_defaults(self):
         real_mac = Path(__file__).resolve().parents[1]
@@ -587,7 +610,7 @@ set -euo pipefail
 source "{self.mac}/lib/domain/registry.sh"
 source "{self.mac}/lib/domain/catalog.sh"
 source "{self.mac}/lib/usecases/setup_service.sh"
-source "{self.mac}/lib/ui/theme.sh"
+source "{self.mac}/../shared/theme.sh"
 source "{self.mac}/lib/ui/presenter.sh"
 theme_init
 presenter_bind ui_presenter_handle
@@ -1050,7 +1073,7 @@ service_run_cli check brew true '' "${{FILTERED_INDICES[@]}}"
         # 3. Bash 5.2+ '&' & '{0}' safety check in i18n_t!
         safety_script = f"""
 set -euo pipefail
-source "{self.mac}/lib/ui/i18n.sh"
+source "{self.mac}/../shared/i18n.sh"
 i18n_init "{self.mac}" macos en
 out=$(i18n_t ui.badge.unavailable 'unavailable: {{0}}' 'A & B {{0}} \\ test')
 printf '%s\\n' "$out"

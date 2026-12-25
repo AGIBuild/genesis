@@ -28,10 +28,8 @@ class LinuxSetupTest(unittest.TestCase):
             self.linux_dir,
             ignore=shutil.ignore_patterns("tests", "__pycache__"),
         )
-        shutil.copytree(
-            self.repo_root / "locales",
-            self.root / "locales",
-        )
+        for shared_dir in ("locales", "shared"):
+            shutil.copytree(self.repo_root / shared_dir, self.root / shared_dir)
 
         self.home = self.root / "home"
         self.home.mkdir()
@@ -336,10 +334,28 @@ fi
         self.assertIn("locales/en.lang", linux_members)
         self.assertIn("locales/zh-CN.lang", linux_members)
         self.assertIn("locales/zh-TW.lang", linux_members)
+        # shared/{i18n,theme,tui}.sh are sourced by both unix bootstraps via "$root/../shared".
+        for shared_sh in ("shared/i18n.sh", "shared/theme.sh", "shared/tui.sh"):
+            self.assertIn(shared_sh, linux_members)
         with tarfile.open(macos_tar, "r:gz") as tf:
             macos_members = set(tf.getnames())
+        for shared_sh in ("shared/i18n.sh", "shared/theme.sh", "shared/tui.sh"):
+            self.assertIn(shared_sh, macos_members)
         self.assertIn("locales/en.lang", macos_members)
         self.assertIn("locales/zh-CN.lang", macos_members)
+
+        # Verify shared/ scripts are also bundled inside the .deb payload (handles dpkg-deb zst/xz and ar fallback).
+        if shutil.which("dpkg-deb"):
+            deb_listing = subprocess.run(["dpkg-deb", "-c", str(deb_file)], capture_output=True, text=True, check=True).stdout
+            for shared_sh in ("usr/share/genesis/shared/i18n.sh", "usr/share/genesis/shared/theme.sh", "usr/share/genesis/shared/tui.sh"):
+                self.assertIn(shared_sh, deb_listing)
+        else:
+            import io
+            deb_data = subprocess.run(["ar", "p", str(deb_file), "data.tar.gz"], capture_output=True, check=True)
+            with tarfile.open(fileobj=io.BytesIO(deb_data.stdout), mode="r:*") as tf:
+                deb_members = {m.lstrip("./") for m in tf.getnames()}
+            for shared_sh in ("usr/share/genesis/shared/i18n.sh", "usr/share/genesis/shared/theme.sh", "usr/share/genesis/shared/tui.sh"):
+                self.assertIn(shared_sh, deb_members)
         import zipfile
         with zipfile.ZipFile(windows_zip, "r") as zf:
             win_members = set(zf.namelist())
@@ -525,10 +541,10 @@ fi
         transcript = bytearray()
         steps = [
             ("Role preset:", b"\r"),
-            ("Selected: 0/", b" "),
+            ("Selected: 0/", b"\x1b[B\x1b[B\x1b[A "),
             ("Selected: 1/", b"l"),
             ("已选: 1/", b"l"),
-            ("已選: 1/", b"q"),
+            ("已選: 1/", b"\x1b"),
         ]
         try:
             proc = subprocess.Popen(
@@ -567,8 +583,12 @@ fi
                 elif proc.poll() is not None:
                     break
             rc = proc.wait(timeout=5)
-            plain = strip_ansi(transcript.decode(errors="replace"))
+            raw = transcript.decode(errors="replace")
+            plain = strip_ansi(raw)
             self.assertEqual(rc, 0, plain)
+            self.assertNotIn("\x1b[2K", raw)
+            # Installed Git row is painted once per language (en, zh-CN, zh-TW), not on arrow moves.
+            self.assertEqual(plain.count("[✓] Git"), 3)
             self.assertIn("1. Automatic installation (APT & GitHub Releases)", plain)
             self.assertIn("1. 自动安装（APT 与 GitHub Releases）", plain)
             self.assertIn("1. 自動安裝（APT 與 GitHub Releases）", plain)

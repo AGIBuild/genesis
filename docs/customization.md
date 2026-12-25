@@ -113,4 +113,4 @@ Each platform implementation (`linux/`, `macos/`, `windows/`) follows the same i
 1. **Domain (`lib/domain/` · `Domain.ps1` / `Registry.ps1`)**: Catalog parsing, profile/ID filtering, and plugin registries for package installers, detectors, and configuration targets.
 2. **Use Cases (`lib/usecases/` · `UseCases.ps1`)**: Orchestrates `plan`, `apply`/`install`, `check`, and multi-stage interactive wizard flows without coupling to OS commands or terminal rendering.
 3. **Adapters (`lib/adapters/` · `Adapters.ps1` / `Personalization.ps1`)**: Platform-specific package managers (`apt`, `brew`, `winget`, `gh-release`, `dotnet-tool`), `noclobber` dotfiles, and modular `~/.config/genesis/` strategies.
-4. **UI & Presenter (`lib/ui/` · `ConsoleUI.ps1`)**: Keyboard-driven interactive TUI selector, live execution status board, and structured CLI output.
+4. **UI & Presenter (`shared/` · `lib/ui/` · `ConsoleUI.ps1`)**: Keyboard-driven interactive TUI selector, live execution status board, and structured CLI output.

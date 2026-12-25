@@ -588,7 +588,7 @@ fi
             self.assertEqual(rc, 0, plain)
             self.assertNotIn("\x1b[2K", raw)
             # Installed Git row is painted once per language (en, zh-CN, zh-TW), not on arrow moves.
-            self.assertEqual(plain.count("[✓] Git"), 3, repr(raw[:200000]))
+            self.assertEqual(len(re.findall(r"\[✓\] Git\b", plain)), 3)  # \b: CI hosts may also have "GitHub CLI" installed
             self.assertIn("1. Automatic installation (APT & GitHub Releases)", plain)
             self.assertIn("1. 自动安装（APT 与 GitHub Releases）", plain)
             self.assertIn("1. 自動安裝（APT 與 GitHub Releases）", plain)

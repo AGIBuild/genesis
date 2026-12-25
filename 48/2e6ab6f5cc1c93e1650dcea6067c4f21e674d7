@@ -1,0 +1,168 @@
+macos/lib/ui/live_board.sh
+  s_c274ec64f13d51::t_dfb54c42b3f631 458
+  s_c274ec64f13d51::t_ca7750aafc2f82 107
+  s_c274ec64f13d51::t_5bd37e40c1c364 137,139
+  s_c274ec64f13d51::t_caff46a5bded37 43
+  s_c274ec64f13d51::t_4b9cec8f1e3821 185,189-191,195,199,212
+  s_c274ec64f13d51::t_669acf529237e7 117-118
+  s_c274ec64f13d51::t_e0a12b864c66eb 151-152,158,165,167,172-173,179,201-210
+  s_c274ec64f13d51::t_620b4e811eebfa 143
+  s_c274ec64f13d51::t_8107d713330a3b 443
+  s_c274ec64f13d51::t_18c0018d685149 21-28
+  s_c274ec64f13d51::t_dfc2c50a764e10 49-56,67
+linux/lib/ui/live_board.sh
+  s_c274ec64f13d51::t_7ef1cca9769dfa 97
+  s_c274ec64f13d51::t_10ff8c191cb891 168,172-174,178,182,195
+  s_c274ec64f13d51::t_e50051684eddb1 141-142,148,155-156,162,184-193
+  s_c274ec64f13d51::t_2a75df3ff8b1fa 127,129
+  s_c274ec64f13d51::t_e5d19f63dbf37d 44-49,60
+  s_c274ec64f13d51::t_c214e0a0f2f1ba 18-23
+  s_c274ec64f13d51::t_eaaab91618101c 107-108
+  s_c274ec64f13d51::t_deb97fec772aee 133
+  s_c274ec64f13d51::t_5da3f36eecaf22 38
+docs/zh-CN/windows.md
+  s_c274ec64f13d51::t_55fbb4fbb0c4d5 123
+  s_660b526dd3804c::t_ca36929c501984 124
+  s_c274ec64f13d51::t_6a781ee8a0a6b8 113
+  s_660b526dd3804c::t_dff2b2dc3701f4 125
+linux/bootstrap.sh
+  s_c274ec64f13d51::t_ff4d87817bacba 39-40
+  s_c274ec64f13d51::t_1b9353154e857e 41
+docs/zh-TW/customization.md
+  s_c274ec64f13d51::t_2b21fc25857097 116
+macos/README.md
+  s_660b526dd3804c::t_ca36929c501984 85
+  s_c274ec64f13d51::t_aa4340d5549518 74
+  s_c274ec64f13d51::t_236ca227ee57eb 84
+  s_660b526dd3804c::t_5489d358de3e63 34,75,108
+  s_660b526dd3804c::t_fc0469ba3ed7a2 86
+macos/bootstrap.sh
+  s_c274ec64f13d51::t_ff4d87817bacba 40-41
+  s_c274ec64f13d51::t_1b9353154e857e 42
+docs/customization.md
+  s_c274ec64f13d51::t_60b43666ff8a6b 116
+docs/zh-TW/macos.md
+  s_660b526dd3804c::t_5489d358de3e63 34,108
+  s_c274ec64f13d51::t_283065dca28555 84
+  s_660b526dd3804c::t_ca36929c501984 85
+  s_660b526dd3804c::t_a8451746053c09 86
+windows/tests/test_windows.py
+  s_c274ec64f13d51::t_7758423943a5b9 100
+  s_c274ec64f13d51::t_b76aa26738c4be 143,145-146,148,153,195-196,211-212
+  s_c274ec64f13d51::t_6d20ca3fb76b32 209
+  s_660b526dd3804c::t_ca36929c501984 95-96
+  s_c274ec64f13d51::t_c8d622b6c0fb4b 144,147,149-152,154-194,197-208,210
+locales/zh-CN.lang
+  s_660b526dd3804c::t_ca36929c501984 189
+windows/README.md
+  s_c274ec64f13d51::t_a0a90ac6d0f7c0 112
+  s_c274ec64f13d51::t_6b05759ebfde17 122
+  s_660b526dd3804c::t_ca36929c501984 123
+  s_660b526dd3804c::t_ed96a3ef8bf112 124
+docs/zh-TW/windows.md
+  s_660b526dd3804c::t_ca36929c501984 124
+  s_c274ec64f13d51::t_4e5eedc6bf5109 113
+  s_c274ec64f13d51::t_28567e62a5ff41 123
+  s_f18997564652a0::t_2692c931b1b23b 125
+windows/lib/ConsoleUI.ps1
+  s_c274ec64f13d51::t_122295e5389ed6 722-723
+  s_c274ec64f13d51::t_35cd209767e147 404-405,409-410,419-420,426,443-444
+  s_c274ec64f13d51::t_b24cd9bd18267d 541-542
+  s_c274ec64f13d51::t_91470ff09d3926 528-540,543-586,588-595
+  s_c274ec64f13d51::t_f4d53f86b50ecd 855-856
+  s_c274ec64f13d51::t_0a796478bfaea8 621-622,625-629,633-641,645-649,653-658,660
+  s_c274ec64f13d51::t_02acd5b2e7a838 795-796
+  s_c274ec64f13d51::t_81bd2d7d45ef1d 661
+  s_c274ec64f13d51::t_ebdb03808fcf96 155
+  s_c274ec64f13d51::t_58db9d79f1f83d 664-666
+  s_c274ec64f13d51::t_139f8f69856432 771-773,775-780,782-784,786-794,797-799,801-807,809-814,817-818,820-822,824-828,832-833
+  s_c274ec64f13d51::t_03e6a64ea9d841 829
+  s_c274ec64f13d51::t_b159ce6bc0b962 207
+  s_c274ec64f13d51::t_eceb01c408fc6f 149,153
+  s_c274ec64f13d51::t_ade70e69fa5d47 91,93
+  s_c274ec64f13d51::t_9b6c62c7934d05 392-403,406-408,411-418,421-425,427-442,445-446
+  s_c274ec64f13d51::t_086a2546d6ec28 484-502
+  s_c274ec64f13d51::t_ec11b76f8a22bc 136,140,144
+  s_c274ec64f13d51::t_88659543846a28 69-70
+docs/zh-CN/customization.md
+  s_c274ec64f13d51::t_7845543b4980ef 116
+macos/lib/adapters/personalization.sh
+  s_660b526dd3804c::t_5489d358de3e63 387,400-406,413,415-417,421,436,446,448-449,452,466-467,527
+macos/catalog/editor-extensions.list
+  s_660b526dd3804c::t_5489d358de3e63 1
+scripts/package-release.sh
+  s_c274ec64f13d51::t_b6d1b917523c1a 41
+  s_c274ec64f13d51::t_f3a332fac30d36 31
+  s_c274ec64f13d51::t_eb5ff899276a3c 37
+  s_c274ec64f13d51::t_9551c099595164 27
+  s_c274ec64f13d51::t_4b919284540349 102
+  s_c274ec64f13d51::t_e31518850d5693 71
+macos/catalog/software.list
+  s_660b526dd3804c::t_7566f03d719fcc 25
+  s_660b526dd3804c::t_dade5b08540501 28
+  s_c274ec64f13d51::t_41033c0bbf725d 15
+docs/zh-CN/macos.md
+  s_c274ec64f13d51::t_c34caf23ce193f 84
+  s_660b526dd3804c::t_ca36929c501984 85
+  s_660b526dd3804c::t_5489d358de3e63 34,108
+  s_660b526dd3804c::t_90a1b91e25206b 86
+macos/tests/test_macos.py
+  s_660b526dd3804c::t_5489d358de3e63 158-159,165
+  s_c274ec64f13d51::t_ff4d87817bacba 613,1076
+  s_c274ec64f13d51::t_4e967ae5113bed 334
+  s_c274ec64f13d51::t_9c31cddbf98b7b 475,479-492
+  s_660b526dd3804c::t_ca36929c501984 335
+  s_c274ec64f13d51::t_e63b497a766284 412-413
+  s_c274ec64f13d51::t_6be118e4e46be2 471-474,476-478,493
+  s_c274ec64f13d51::t_32ff4c30acbecb 32-33
+shared/tui.sh
+  s_c274ec64f13d51::t_63b13a0d63bf16 364
+  s_c274ec64f13d51::t_7c1bac3b186a33 594-595
+  s_c274ec64f13d51::t_f0dfbab57af7b1 1-22,27,31,39,44,59,65,80,84-123,127-150,153-154,160-300,303-316,319-325,328-332,334-336,338-340,342-363,365-593,596-668,671,676-678,683
+  s_c274ec64f13d51::t_aeef8ff2126a73 301-302,317-318,326-327,333,337,341
+  s_c274ec64f13d51::t_24c2fb10aa9612 47-58
+  s_c274ec64f13d51::t_83f5d5726e881c 124-125
+  s_c274ec64f13d51::t_4cd9325625a959 30,66-67,152,155-159
+linux/tests/test_linux.py
+  s_c274ec64f13d51::t_a9061a4f071fd4 31-32
+  s_c274ec64f13d51::t_e773a89c30f9fc 337-339,342-343,346
+  s_c274ec64f13d51::t_0be8da921e16ee 544,547
+  s_c274ec64f13d51::t_c4fb60695eb897 347-358
+  s_c274ec64f13d51::t_d516d70dafaa98 586-587,589-591
+locales/en.lang
+  s_660b526dd3804c::t_ca36929c501984 189
+locales/zh-TW.lang
+  s_660b526dd3804c::t_ca36929c501984 189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "482e6ab6f5cc1c93e1650dcea6067c4f21e674d7",
+  "prompts": {},
+  "sessions": {
+    "s_660b526dd3804c": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "b8a43693-52b3-4fe4-874c-7888d09e54ba",
+        "model": "headless"
+      },
+      "human_author": "Hongwei Xi <hongwei.xi@myob.com>"
+    },
+    "s_c274ec64f13d51": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "69e0462a-b455-437e-b80c-ca19c53d5a45",
+        "model": "headless"
+      },
+      "human_author": "Hongwei Xi <hongwei.xi@myob.com>"
+    },
+    "s_f18997564652a0": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "d8181a3d-5d2d-4ab2-b57d-7db79f6fed8a",
+        "model": "unknown"
+      },
+      "human_author": "Hongwei Xi <hongwei.xi@myob.com>"
+    }
+  }
+}

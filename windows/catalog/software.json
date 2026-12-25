@@ -33,15 +33,6 @@
     "desc": "Windows 专业级 .NET 调试、性能剖析与桌面开发 IDE"
   },
   {
-    "id": "ilspy",
-    "name": "ILSpy",
-    "profile": "dotnet",
-    "winget": "icsharpcode.ILSpy",
-    "detectName": "ILSpy",
-    "officialUrl": "https://github.com/icsharpcode/ILSpy/releases",
-    "desc": "开源 .NET 程序集与 NuGet 包反编译查看器"
-  },
-  {
     "id": "dotnet-ef",
     "name": "dotnet-ef",
     "profile": "dotnet",
@@ -111,15 +102,6 @@
     "detectName": "DeepSeek Harness",
     "officialUrl": "https://www.deepseek.com/harness/",
     "desc": "插件化 AI Agent 桌面工作台"
-  },
-  {
-    "id": "bionic",
-    "name": "Bionic",
-    "profile": "ai",
-    "winget": "ElementLabs.Bionic",
-    "detectName": "^Bionic",
-    "officialUrl": "https://lmstudio.ai/",
-    "desc": "LM Studio 出品的本地与开源模型 AI Agent 桌面端"
   },
   {
     "id": "ambitious-ai",
@@ -239,13 +221,6 @@
     "profile": "ai-skills",
     "npxSkill": "DietrichGebert/ponytail#*",
     "desc": "极简高级工程师模式：以最小代码改动、严格审查与仓库审计解决任务"
-  },
-  {
-    "id": "ui-ux-pro-max",
-    "name": "ui-ux-pro-max",
-    "profile": "ai-skills",
-    "npxSkill": "nextlevelbuilder/ui-ux-pro-max-skill#ui-ux-pro-max",
-    "desc": "跨平台 UI/UX 设计智能库（80 套风格、194 套配色、字体搭配与 141 条 UX 准则）"
   },
   {
     "id": "web-animation-skills",

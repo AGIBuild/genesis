@@ -113,4 +113,4 @@ GENESIS 絕不覆寫使用者既有的 dotfiles。基礎範本採用 `noclobber`
 1. **領域層（Domain — `lib/domain/` · `Domain.ps1` / `Registry.ps1`）**：負責軟體清單解析、分組/ID 篩選，以及安裝器、偵測器與設定目標的策略註冊表。
 2. **使用案例層（Use Cases — `lib/usecases/` · `UseCases.ps1`）**：編排 `plan`、`apply`/`install`、`check` 及三階段互動式精靈流程，不直接耦合作業系統指令或終端機 UI。
 3. **介面卡層（Adapters — `lib/adapters/` · `Adapters.ps1` / `Personalization.ps1`）**：封裝各平台套件管理員（`apt`、`brew`、`winget`、`gh-release`、`dotnet-tool`）、`noclobber` 設定檔與 `~/.config/genesis/` 個人化策略。
-4. **介面與展示層（UI & Presenter — `lib/ui/` · `ConsoleUI.ps1`）**：提供純鍵盤操作的互動式勾選介面、即時安裝狀態看板與結構化命令列輸出。
+4. **介面與展示層（UI & Presenter — `shared/` · `lib/ui/` · `ConsoleUI.ps1`）**：提供純鍵盤操作的互動式勾選介面、即時安裝狀態看板與結構化命令列輸出。

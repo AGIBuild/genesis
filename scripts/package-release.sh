@@ -24,21 +24,21 @@ trap 'rm -rf -- "$tmpdir"' EXIT INT TERM
 linux_stage="$tmpdir/linux-bundle"
 mkdir -p -- "$linux_stage"
 cp -R "$repo_root/linux" "$linux_stage/"
-cp -R "$repo_root/locales" "$linux_stage/"
+cp -R "$repo_root/locales" "$repo_root/shared" "$linux_stage/"
 rm -rf -- "$linux_stage/linux/tests" "$linux_stage/linux/__pycache__"
 cp "$repo_root/install.sh" "$linux_stage/"
 chmod +x "$linux_stage/install.sh" "$linux_stage/linux/bootstrap.sh"
-tar -C "$linux_stage" -czf "$out_dir/genesis-linux.tar.gz" linux locales install.sh
+tar -C "$linux_stage" -czf "$out_dir/genesis-linux.tar.gz" linux locales shared install.sh
 
 # 2. genesis-macos.tar.gz
 macos_stage="$tmpdir/macos-bundle"
 mkdir -p -- "$macos_stage"
 cp -R "$repo_root/macos" "$macos_stage/"
-cp -R "$repo_root/locales" "$macos_stage/"
+cp -R "$repo_root/locales" "$repo_root/shared" "$macos_stage/"
 rm -rf -- "$macos_stage/macos/tests" "$macos_stage/macos/__pycache__"
 cp "$repo_root/install.sh" "$macos_stage/"
 chmod +x "$macos_stage/install.sh" "$macos_stage/macos/bootstrap.sh"
-tar -C "$macos_stage" -czf "$out_dir/genesis-macos.tar.gz" macos locales install.sh
+tar -C "$macos_stage" -czf "$out_dir/genesis-macos.tar.gz" macos locales shared install.sh
 
 # 3. genesis-windows.zip
 windows_stage="$tmpdir/windows-bundle"
@@ -68,7 +68,7 @@ fi
 deb_root="$tmpdir/deb-root"
 mkdir -p -- "$deb_root/DEBIAN" "$deb_root/usr/share/genesis" "$deb_root/usr/bin"
 cp -R "$linux_stage/linux" "$deb_root/usr/share/genesis/"
-cp -R "$linux_stage/locales" "$deb_root/usr/share/genesis/"
+cp -R "$linux_stage/locales" "$linux_stage/shared" "$deb_root/usr/share/genesis/"
 cat > "$deb_root/usr/bin/genesis" <<'EOF'
 #!/bin/sh
 exec /usr/share/genesis/linux/bootstrap.sh "$@"
@@ -99,7 +99,7 @@ else
   printf '2.0\n' > "$deb_work/debian-binary"
   tar -C "$deb_root/DEBIAN" -czf "$deb_work/control.tar.gz" .
   tar -C "$deb_root" -czf "$deb_work/data.tar.gz" usr
-  (cd "$deb_work" && ar rcs "$deb_path" debian-binary control.tar.gz data.tar.gz)
+  (cd "$deb_work" && ar rcS "$deb_path" debian-binary control.tar.gz data.tar.gz)
 fi
 
 # 5. SHA256SUMS

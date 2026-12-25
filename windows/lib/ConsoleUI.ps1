@@ -43,7 +43,6 @@ function Get-GenesisTheme {
 
 $script:GenesisLiveBoard = @{
     Active     = $false
-    DrawnLines = 0
     ScrollTop  = 0
     Col1       = 26
     Col2       = 30
@@ -58,7 +57,6 @@ function Draw-GenesisLiveBoard {
     if (-not $script:GenesisLiveBoard.Active) { return }
 
     $t = Get-GenesisTheme
-    $esc = [char]27
     $frames = @('⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏')
     $spin = $frames[$script:GenesisLiveBoard.SpinIdx % $frames.Count]
     $items = $script:GenesisLiveBoard.Items
@@ -68,9 +66,8 @@ function Draw-GenesisLiveBoard {
     $failCount = @($items | Where-Object { $_.State -eq 'failed' }).Count
     $curItem = $items | Where-Object { $_.State -eq 'running' } | Select-Object -First 1
 
-    $termH = 0
-    if ($env:GENESIS_TUI_HEIGHT) { [void][int]::TryParse($env:GENESIS_TUI_HEIGHT, [ref]$termH) }
-    else { try { $termH = [Console]::WindowHeight } catch { $termH = 0 } }
+    $size = Get-GenesisTerminalSize
+    $termH = $size.Height
 
     $startRow = 0
     $endRow = $total
@@ -91,15 +88,9 @@ function Draw-GenesisLiveBoard {
         }
     }
 
-    if ($script:GenesisLiveBoard.DrawnLines -gt 0) {
-        [Console]::Write("$esc[$($script:GenesisLiveBoard.DrawnLines)A`r")
-    }
-    $drawn = 0
-
+    $frame = [Collections.Generic.List[string]]::new()
     if ($startRow -gt 0) {
-        [Console]::Write("$esc[2K")
-        [Console]::WriteLine("  $($t.Dim)$(Get-GenesisText 'ui.live.earlier' '↑ {0} earlier item(s)' @($startRow))$($t.Reset)")
-        $drawn++
+        $frame.Add("  $($t.Dim)$(Get-GenesisText 'ui.live.earlier' '↑ {0} earlier item(s)' @($startRow))$($t.Reset)")
     }
 
     $lblQueued = Get-GenesisText 'ui.badge.queued' 'queued'
@@ -109,7 +100,6 @@ function Draw-GenesisLiveBoard {
 
     for ($i = $startRow; $i -lt $endRow; $i++) {
         $it = $items[$i]
-        [Console]::Write("$esc[2K")
         $namePad = ' ' * ([Math]::Max(1, $script:GenesisLiveBoard.Col1 - (Get-GenesisDisplayWidth $it.Name)))
 
         switch ($it.State) {
@@ -143,31 +133,26 @@ function Draw-GenesisLiveBoard {
             }
         }
         $badgePad = ' ' * ([Math]::Max(1, $script:GenesisLiveBoard.Col2 - (Get-GenesisDisplayWidth $plainBadge)))
-        [Console]::WriteLine("  $icon $nameStr$namePad$badge$badgePad$right")
-        $drawn++
+        $frame.Add("  $icon $nameStr$namePad$badge$badgePad$right")
     }
 
     if ($endRow -lt $total) {
-        [Console]::Write("$esc[2K")
-        [Console]::WriteLine("  $($t.Dim)$(Get-GenesisText 'ui.live.remaining' '↓ {0} remaining item(s)' @($total - $endRow))$($t.Reset)")
-        $drawn++
+        $frame.Add("  $($t.Dim)$(Get-GenesisText 'ui.live.remaining' '↓ {0} remaining item(s)' @($total - $endRow))$($t.Reset)")
     }
 
-    [Console]::Write("$esc[2K")
     if ($script:GenesisLiveBoard.FooterNote) {
-        [Console]::WriteLine("  $($t.BlueBold)$spin $($script:GenesisLiveBoard.FooterNote)$($t.Reset)")
+        $frame.Add("  $($t.BlueBold)$spin $($script:GenesisLiveBoard.FooterNote)$($t.Reset)")
     } elseif ($curItem) {
         $progTxt = Get-GenesisText 'ui.live.progress' 'Progress: {0}/{1} installed' @($doneCount, $total)
         $failTxt = Get-GenesisText 'ui.live.failed_count' '{0} failed' @($failCount)
         $actTxt = Get-GenesisText 'ui.live.active' 'active: {0}' @($curItem.Name)
-        [Console]::WriteLine("  $($t.CyanBold)$progTxt$($t.Reset) · $($t.Dim)$failTxt$($t.Reset) · $($t.Cyan)$actTxt$($t.Reset)")
+        $frame.Add("  $($t.CyanBold)$progTxt$($t.Reset) · $($t.Dim)$failTxt$($t.Reset) · $($t.Cyan)$actTxt$($t.Reset)")
     } else {
         $doneTxt = Get-GenesisText 'ui.live.completed' 'Completed: {0}/{1} installed' @($doneCount, $total)
         $failTxt = Get-GenesisText 'ui.live.failed_count' '{0} failed' @($failCount)
-        [Console]::WriteLine("  $($t.Green)$doneTxt$($t.Reset) · $($t.Dim)$failTxt$($t.Reset)")
+        $frame.Add("  $($t.Green)$doneTxt$($t.Reset) · $($t.Dim)$failTxt$($t.Reset)")
     }
-    $drawn++
-    $script:GenesisLiveBoard.DrawnLines = $drawn
+    Write-GenesisFrame -Lines $frame.ToArray() -Width $size.Width -Height $termH
 }
 
 function Register-GenesisConsolePresenter {
@@ -219,7 +204,7 @@ function Register-GenesisConsolePresenter {
                     }
                 })
                 $script:GenesisLiveBoard.Items = $boardRows
-                $script:GenesisLiveBoard.DrawnLines = 0
+                Reset-GenesisPaint
                 $script:GenesisLiveBoard.ScrollTop = 0
                 $script:GenesisLiveBoard.Col1 = $col1
                 $script:GenesisLiveBoard.FooterNote = ''
@@ -404,6 +389,61 @@ function Get-GenesisTruncatedText {
     return $sb.ToString()
 }
 
+# Terminal size (GENESIS_TUI_HEIGHT / GENESIS_TUI_WIDTH override it for tests); 0 when unknown.
+function Get-GenesisTerminalSize {
+    $h = 0
+    $w = 0
+    if ($env:GENESIS_TUI_HEIGHT) { [void][int]::TryParse($env:GENESIS_TUI_HEIGHT, [ref]$h) }
+    else { try { $h = [Console]::WindowHeight } catch { $h = 0 } }
+    if ($env:GENESIS_TUI_WIDTH) { [void][int]::TryParse($env:GENESIS_TUI_WIDTH, [ref]$w) }
+    else { try { $w = [Console]::WindowWidth } catch { $w = 0 } }
+    return [pscustomobject]@{ Height = $h; Width = $w }
+}
+
+$script:GenesisPaintPrev = @()
+$script:GenesisPaintWidth = -1
+$script:GenesisPaintHeight = -1
+
+function Reset-GenesisPaint {
+    $script:GenesisPaintPrev = @()
+    $script:GenesisPaintWidth = -1
+    $script:GenesisPaintHeight = -1
+}
+
+# Paints $Lines and leaves the cursor at column 0 of the line below them. Same height as the previous frame:
+# only changed lines are rewritten (relative cursor moves, erase-to-EOL after the text, never a blank
+# intermediate state). Different height or terminal size: rewrite the whole frame. One console write per call.
+function Write-GenesisFrame {
+    param(
+        [AllowEmptyCollection()][string[]]$Lines,
+        [int]$Width = 0,
+        [int]$Height = 0
+    )
+    $esc = [char]27
+    $prev = $script:GenesisPaintPrev
+    $n = $Lines.Count
+    $sb = [System.Text.StringBuilder]::new()
+    if ($n -ne $prev.Count -or $Width -ne $script:GenesisPaintWidth -or $Height -ne $script:GenesisPaintHeight) {
+        if ($prev.Count -gt 0) { [void]$sb.Append("$esc[$($prev.Count)A") }
+        foreach ($line in $Lines) { [void]$sb.Append("`r$line$esc[K`r`n") }
+        [void]$sb.Append("$esc[J")
+    } else {
+        $cur = $n
+        for ($i = 0; $i -lt $n; $i++) {
+            if ($Lines[$i] -ceq $prev[$i]) { continue }
+            if ($cur -gt $i) { [void]$sb.Append("$esc[$($cur - $i)A") }
+            elseif ($cur -lt $i) { [void]$sb.Append("$esc[$($i - $cur)B") }
+            [void]$sb.Append("`r$($Lines[$i])$esc[K")
+            $cur = $i
+        }
+        if ($cur -lt $n) { [void]$sb.Append("$esc[$($n - $cur)B`r") }
+    }
+    if ($sb.Length -gt 0) { [Console]::Write($sb.ToString()) }
+    $script:GenesisPaintPrev = $Lines
+    $script:GenesisPaintWidth = $Width
+    $script:GenesisPaintHeight = $Height
+}
+
 function Invoke-GenesisCheckboxMenu {
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Rows,
@@ -439,9 +479,27 @@ function Invoke-GenesisCheckboxMenu {
     $checked = $initialChecked.ToArray()
     $cursor = 0
     $scrollTop = 0
-    $linesDrawn = 0
     $col1Target = 26
     $col2Target = 28
+    $cacheW = -1
+    $rowCache = $null
+    $lblInst = $lblUninst = $lblSel = $hintTxt = $hdrLine = ''
+    $memoCnt = $memoAbove = $memoBelow = -1
+    $footLine = $aboveLine = $belowLine = ''
+
+    # Static texts that only change with the language (dot-sourced; also drops every cached row).
+    $refreshText = {
+        $lblInst = Get-GenesisText 'ui.badge.installed' 'installed'
+        $lblUninst = Get-GenesisText 'ui.badge.not_installed' 'not installed'
+        $lblSel = Get-GenesisText 'ui.badge.selected' 'selected'
+        $hintTxt = Get-GenesisText 'ui.tui.hint_multi' '↑/↓ move · Space toggle · g group · a all · l 中文 · Enter confirm · q quit'
+        if ($HeaderKey) {
+            $hdrText = Get-GenesisText $HeaderKey $HeaderFallback
+            $hdrLine = "$($Theme.BlueBold)==> $hdrText$($Theme.Reset) $($Theme.Dim)[$(Get-GenesisText 'lang.badge' 'EN')]$($Theme.Reset)"
+        }
+        $rowCache = New-Object 'string[]' ($rowCount * 4)
+        $memoCnt = $memoAbove = $memoBelow = -1
+    }
 
     $computeLayout = {
         $c1 = 26
@@ -467,29 +525,77 @@ function Invoke-GenesisCheckboxMenu {
     $col1Target = $dims[0]
     $col2Target = $dims[1]
 
+    # Renders every cached variant of row $bi (index = row*4 + cursor*2 + checked; non-selectable rows use variant 0).
+    # Dot-sourced: shares the menu's scope ($termW, $col1Target, $rowCache, ...).
+    $buildRow = {
+        param([int]$bi)
+        $bRow = $Rows[$bi]
+        if ($bRow.Type -eq 'group') {
+            $rowCache[$bi * 4] = "  $($Theme.BlueBold)[$($bRow.Label)]$($Theme.Reset)"
+        } else {
+            $bNamePad = ' ' * ([Math]::Max(1, $col1Target - (Get-GenesisDisplayWidth $bRow.Label)))
+            $bSummary = ''
+            if ($bRow.Source) {
+                $bDesc = [string]$bRow.Source
+                if ($termW -ge 40) {
+                    # Leave 1 col before the right edge so trailing CSI K under DECAWM-off never erases '…'.
+                    $bAvail = $termW - 12 - $col1Target - $col2Target
+                    if ($bAvail -ge 8) { $bDesc = Get-GenesisTruncatedText -Text $bDesc -MaxWidth $bAvail }
+                }
+                $bSummary = " $($Theme.Dim)— $bDesc$($Theme.Reset)"
+            }
+            switch ($bRow.Type) {
+                'installed' {
+                    $bPlain = "$lblInst · $($bRow.Extra)"
+                    $bStatusPad = ' ' * ([Math]::Max(1, $col2Target - (Get-GenesisDisplayWidth $bPlain)))
+                    $bBadge = "$($Theme.Green)$lblInst$($Theme.Reset) · $($Theme.Cyan)$($bRow.Extra)$($Theme.Reset)"
+                    $rowCache[$bi * 4] = "    $($Theme.Green)[✓] $($bRow.Label)$($Theme.Reset)$bNamePad$bBadge$bStatusPad$bSummary"
+                }
+                'unavailable' {
+                    $bPlain = Get-GenesisText 'ui.badge.unavailable' 'unavailable: {0}' @($bRow.Extra)
+                    $bStatusPad = ' ' * ([Math]::Max(1, $col2Target - (Get-GenesisDisplayWidth $bPlain)))
+                    $bBadge = "$($Theme.Red)$bPlain$($Theme.Reset)"
+                    $rowCache[$bi * 4] = "    $($Theme.Dim)[-] $($bRow.Label)$($Theme.Reset)$bNamePad$bBadge$bStatusPad$bSummary"
+                }
+                'selectable' {
+                    foreach ($bChk in 0, 1) {
+                        if ($bChk -eq 1) {
+                            $bBox = "$($Theme.MagentaBold)[●]$($Theme.Reset)"
+                            $bBadge = "$($Theme.MagentaBold)$lblSel$($Theme.Reset)"
+                            $bPlain = $lblSel
+                        } elseif ($bRow.Extra) {
+                            $bBox = '[ ]'
+                            $bBadge = "$($Theme.Yellow)$($bRow.Extra)$($Theme.Reset)"
+                            $bPlain = [string]$bRow.Extra
+                        } else {
+                            $bBox = '[ ]'
+                            $bBadge = "$($Theme.Yellow)$lblUninst$($Theme.Reset)"
+                            $bPlain = $lblUninst
+                        }
+                        $bStatusPad = ' ' * ([Math]::Max(1, $col2Target - (Get-GenesisDisplayWidth $bPlain)))
+                        foreach ($bCur in 0, 1) {
+                            $bPointer = if ($bCur -eq 1) { "$($Theme.CyanBold)❯$($Theme.Reset)" } else { ' ' }
+                            $bNameColor = if ($bCur -eq 1) { $Theme.CyanBold } else { $Theme.Bold }
+                            $rowCache[$bi * 4 + $bCur * 2 + $bChk] = "  $bPointer $bBox $bNameColor$($bRow.Label)$($Theme.Reset)$bNamePad$bBadge$bStatusPad$bSummary"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     $drawFrame = {
-        param([bool]$RedrawHeader = $false)
+        $size = Get-GenesisTerminalSize
+        $termH = $size.Height
+        $termW = $size.Width
+        if ($termW -ne $cacheW) {
+            $rowCache = New-Object 'string[]' ($rowCount * 4)
+            $cacheW = $termW
+        }
+
         $checkedTotal = 0
         for ($k = 0; $k -lt $selCount; $k++) {
             if ($checked[$k]) { $checkedTotal++ }
-        }
-
-        $lblInst = Get-GenesisText 'ui.badge.installed' 'installed'
-        $lblUninst = Get-GenesisText 'ui.badge.not_installed' 'not installed'
-        $lblSel = Get-GenesisText 'ui.badge.selected' 'selected'
-        $langBadge = Get-GenesisText 'lang.badge' 'EN'
-
-        $termH = 0
-        if ($env:GENESIS_TUI_HEIGHT) {
-            [void][int]::TryParse($env:GENESIS_TUI_HEIGHT, [ref]$termH)
-        } else {
-            try { $termH = [Console]::WindowHeight } catch { $termH = 0 }
-        }
-        $termW = 0
-        if ($env:GENESIS_TUI_WIDTH) {
-            [void][int]::TryParse($env:GENESIS_TUI_WIDTH, [ref]$termW)
-        } else {
-            try { $termW = [Console]::WindowWidth } catch { $termW = 0 }
         }
 
         $startRow = 0
@@ -512,100 +618,51 @@ function Invoke-GenesisCheckboxMenu {
             }
         }
 
-        if ($linesDrawn -gt 0) {
-            $upLines = if ($RedrawHeader -and $HeaderKey) { $linesDrawn + 1 } else { $linesDrawn }
-            [Console]::Write("$esc[$($upLines)A`r")
-        }
-
-        if ($HeaderKey -and ($linesDrawn -eq 0 -or $RedrawHeader)) {
-            $hdrText = Get-GenesisText $HeaderKey $HeaderFallback
-            [Console]::Write("$esc[2K")
-            [Console]::WriteLine("$($Theme.BlueBold)==> $hdrText$($Theme.Reset) $($Theme.Dim)[$langBadge]$($Theme.Reset)")
-        }
-        $linesDrawn = 0
+        $frame = [Collections.Generic.List[string]]::new()
+        if ($HeaderKey) { $frame.Add($hdrLine) }
 
         if ($startRow -gt 0) {
-            [Console]::Write("$esc[2K")
-            [Console]::WriteLine("  $($Theme.Dim)$(Get-GenesisText 'ui.tui.more_above' '↑ {0} more above' @($startRow))$($Theme.Reset)")
-            $linesDrawn++
+            if ($startRow -ne $memoAbove) {
+                $memoAbove = $startRow
+                $aboveLine = "  $($Theme.Dim)$(Get-GenesisText 'ui.tui.more_above' '↑ {0} more above' @($startRow))$($Theme.Reset)"
+            }
+            $frame.Add($aboveLine)
         }
 
         for ($rIdx = $startRow; $rIdx -lt $endRow; $rIdx++) {
-            $row = $Rows[$rIdx]
-            [Console]::Write("$esc[2K")
-            if ($row.Type -eq 'group') {
-                [Console]::WriteLine("  $($Theme.BlueBold)[$($row.Label)]$($Theme.Reset)")
-                $linesDrawn++
-                continue
+            $variant = 0
+            if ($Rows[$rIdx].Type -eq 'selectable') {
+                $sIdx = $rowToSel[$rIdx]
+                $variant = [int]$checked[$sIdx]
+                if ($sIdx -eq $cursor) { $variant += 2 }
             }
-
-            $namePadCount = [Math]::Max(1, $col1Target - (Get-GenesisDisplayWidth $row.Label))
-            $namePad = ' ' * $namePadCount
-            $summaryCol = ''
-            if ($row.Source) {
-                $descTxt = [string]$row.Source
-                if ($termW -ge 40) {
-                    $availDescW = $termW - 11 - $col1Target - $col2Target
-                    if ($availDescW -ge 8) {
-                        $descTxt = Get-GenesisTruncatedText -Text $descTxt -MaxWidth $availDescW
-                    }
-                }
-                $summaryCol = " $($Theme.Dim)— $descTxt$($Theme.Reset)"
-            }
-
-            switch ($row.Type) {
-                'installed' {
-                    $plainStatus = "$lblInst · $($row.Extra)"
-                    $statusPad = ' ' * ([Math]::Max(1, $col2Target - (Get-GenesisDisplayWidth $plainStatus)))
-                    $badge = "$($Theme.Green)$lblInst$($Theme.Reset) · $($Theme.Cyan)$($row.Extra)$($Theme.Reset)"
-                    [Console]::WriteLine("    $($Theme.Green)[✓] $($row.Label)$($Theme.Reset)$namePad$badge$statusPad$summaryCol")
-                }
-                'unavailable' {
-                    $plainStatus = Get-GenesisText 'ui.badge.unavailable' 'unavailable: {0}' @($row.Extra)
-                    $statusPad = ' ' * ([Math]::Max(1, $col2Target - (Get-GenesisDisplayWidth $plainStatus)))
-                    $badge = "$($Theme.Red)$plainStatus$($Theme.Reset)"
-                    [Console]::WriteLine("    $($Theme.Dim)[-] $($row.Label)$($Theme.Reset)$namePad$badge$statusPad$summaryCol")
-                }
-                'selectable' {
-                    $sIdx = $rowToSel[$rIdx]
-                    $isCur = ($selCount -gt 0) -and ($sIdx -eq $cursor)
-                    $isChk = $checked[$sIdx]
-                    if ($isChk) {
-                        $box = "$($Theme.MagentaBold)[●]$($Theme.Reset)"
-                        $badge = "$($Theme.MagentaBold)$lblSel$($Theme.Reset)"
-                        $plainStatus = $lblSel
-                    } elseif ($row.Extra) {
-                        $box = '[ ]'
-                        $badge = "$($Theme.Yellow)$($row.Extra)$($Theme.Reset)"
-                        $plainStatus = [string]$row.Extra
-                    } else {
-                        $box = '[ ]'
-                        $badge = "$($Theme.Yellow)$lblUninst$($Theme.Reset)"
-                        $plainStatus = $lblUninst
-                    }
-                    $statusPad = ' ' * ([Math]::Max(1, $col2Target - (Get-GenesisDisplayWidth $plainStatus)))
-                    $pointer = if ($isCur) { "$($Theme.CyanBold)❯$($Theme.Reset)" } else { ' ' }
-                    $nameColor = if ($isCur) { $Theme.CyanBold } else { $Theme.Bold }
-                    [Console]::WriteLine("  $pointer $box $nameColor$($row.Label)$($Theme.Reset)$namePad$badge$statusPad$summaryCol")
-                }
-            }
-            $linesDrawn++
+            $cacheIdx = $rIdx * 4 + $variant
+            if (-not $rowCache[$cacheIdx]) { . $buildRow $rIdx }
+            $frame.Add($rowCache[$cacheIdx])
         }
 
         if ($endRow -lt $rowCount) {
-            [Console]::Write("$esc[2K")
-            [Console]::WriteLine("  $($Theme.Dim)$(Get-GenesisText 'ui.tui.more_below' '↓ {0} more below' @($rowCount - $endRow))$($Theme.Reset)")
-            $linesDrawn++
+            if (($rowCount - $endRow) -ne $memoBelow) {
+                $memoBelow = $rowCount - $endRow
+                $belowLine = "  $($Theme.Dim)$(Get-GenesisText 'ui.tui.more_below' '↓ {0} more below' @($memoBelow))$($Theme.Reset)"
+            }
+            $frame.Add($belowLine)
         }
 
         if ($selCount -gt 0) {
-            [Console]::Write("$esc[2K")
-            $selTxt = Get-GenesisText 'ui.tui.selected_count' 'Selected: {0}/{1}' @($checkedTotal, $selCount)
-            $hintTxt = Get-GenesisText 'ui.tui.hint_multi' '↑/↓ move · Space toggle · g group · a all · l 中文 · Enter confirm · q quit'
-            [Console]::WriteLine("  $($Theme.CyanBold)$selTxt$($Theme.Reset) $($Theme.Dim)($hintTxt)$($Theme.Reset)")
-            $linesDrawn++
+            if ($checkedTotal -ne $memoCnt) {
+                $memoCnt = $checkedTotal
+                $selTxt = Get-GenesisText 'ui.tui.selected_count' 'Selected: {0}/{1}' @($checkedTotal, $selCount)
+                $footLine = "  $($Theme.CyanBold)$selTxt$($Theme.Reset) $($Theme.Dim)($hintTxt)$($Theme.Reset)"
+            }
+            $frame.Add($footLine)
         }
+
+        Write-GenesisFrame -Lines $frame.ToArray() -Width $termW -Height $termH
     }
+
+    . $refreshText
+    Reset-GenesisPaint
 
     if ($selCount -eq 0) {
         $cursor = -1
@@ -662,7 +719,8 @@ function Invoke-GenesisCheckboxMenu {
                         $dims = & $computeLayout
                         $col1Target = $dims[0]
                         $col2Target = $dims[1]
-                        . $drawFrame $true
+                        . $refreshText
+                        . $drawFrame
                     }
                 }
                 'ENTER' {
@@ -710,59 +768,69 @@ function Invoke-GenesisSingleSelectMenu {
 
     $col1Target = & $computeSingleLayout
     $cursor = 0
-    $linesDrawn = 0
+    $cacheW = -1
+    $itemCache = $footCache = $null
+    $hintTxt = $hdrLine = ''
 
-    $drawSingle = {
-        param([bool]$RedrawHeader = $false)
-        $langBadge = Get-GenesisText 'lang.badge' 'EN'
-        $termW = 0
-        if ($env:GENESIS_TUI_WIDTH) {
-            [void][int]::TryParse($env:GENESIS_TUI_WIDTH, [ref]$termW)
-        } else {
-            try { $termW = [Console]::WindowWidth } catch { $termW = 0 }
-        }
-
-        if ($linesDrawn -gt 0) {
-            $upLines = if ($RedrawHeader -and $HeaderKey) { $linesDrawn + 1 } else { $linesDrawn }
-            [Console]::Write("$esc[$($upLines)A`r")
-        }
-
-        if ($HeaderKey -and ($linesDrawn -eq 0 -or $RedrawHeader)) {
-            $hdrText = Get-GenesisText $HeaderKey $HeaderFallback
-            [Console]::Write("$esc[2K")
-            [Console]::WriteLine("$($Theme.BlueBold)==> $hdrText$($Theme.Reset) $($Theme.Dim)[$langBadge]$($Theme.Reset)")
-        }
-        $linesDrawn = 0
-
-        for ($i = 0; $i -lt $count; $i++) {
-            $opt = $Options[$i]
-            [Console]::Write("$esc[2K")
-            $pad = ' ' * ([Math]::Max(1, $col1Target - (Get-GenesisDisplayWidth $opt.Title)))
-            $descCol = ''
-            if ($opt.Desc) {
-                $descTxt = [string]$opt.Desc
-                if ($termW -ge 40) {
-                    $availW = $termW - 11 - $col1Target
-                    if ($availW -ge 8) {
-                        $descTxt = Get-GenesisTruncatedText -Text $descTxt -MaxWidth $availW
-                    }
-                }
-                $descCol = " $($Theme.Dim)— $descTxt$($Theme.Reset)"
-            }
-            $pointer = if ($i -eq $cursor) { "$($Theme.CyanBold)❯$($Theme.Reset)" } else { ' ' }
-            $radio = if ($i -eq $cursor) { "$($Theme.MagentaBold)(●)$($Theme.Reset)" } else { '( )' }
-            $nameColor = if ($i -eq $cursor) { $Theme.CyanBold } else { $Theme.Bold }
-            [Console]::WriteLine("  $pointer $radio $nameColor$($opt.Title)$($Theme.Reset)$pad$descCol")
-            $linesDrawn++
-        }
-
-        [Console]::Write("$esc[2K")
-        $roleFooter = Get-GenesisText 'ui.role.footer_label' 'Role preset: {0}' @($Options[$cursor].Id)
+    # Static texts that only change with the language (dot-sourced; also drops every cached line).
+    $refreshText = {
         $hintTxt = Get-GenesisText 'ui.tui.hint_single' '↑/↓ move · l 中文 · Enter select · q quit'
-        [Console]::WriteLine("  $($Theme.CyanBold)$roleFooter$($Theme.Reset) $($Theme.Dim)($hintTxt)$($Theme.Reset)")
-        $linesDrawn++
+        if ($HeaderKey) {
+            $hdrText = Get-GenesisText $HeaderKey $HeaderFallback
+            $hdrLine = "$($Theme.BlueBold)==> $hdrText$($Theme.Reset) $($Theme.Dim)[$(Get-GenesisText 'lang.badge' 'EN')]$($Theme.Reset)"
+        }
+        $itemCache = New-Object 'string[]' ($count * 2)
+        $footCache = New-Object 'string[]' $count
     }
 
+    # Renders both variants (index = item*2 + is_cursor) of item $bi. Dot-sourced: shares the menu's scope.
+    $buildItem = {
+        param([int]$bi)
+        $bOpt = $Options[$bi]
+        $bPad = ' ' * ([Math]::Max(1, $col1Target - (Get-GenesisDisplayWidth $bOpt.Title)))
+        $bDescCol = ''
+        if ($bOpt.Desc) {
+            $bDesc = [string]$bOpt.Desc
+            if ($termW -ge 40) {
+                # Leave 1 col before the right edge so trailing CSI K under DECAWM-off never erases '…'.
+                $bAvail = $termW - 12 - $col1Target
+                if ($bAvail -ge 8) { $bDesc = Get-GenesisTruncatedText -Text $bDesc -MaxWidth $bAvail }
+            }
+            $bDescCol = " $($Theme.Dim)— $bDesc$($Theme.Reset)"
+        }
+        foreach ($bCur in 0, 1) {
+            $bPointer = if ($bCur -eq 1) { "$($Theme.CyanBold)❯$($Theme.Reset)" } else { ' ' }
+            $bRadio = if ($bCur -eq 1) { "$($Theme.MagentaBold)(●)$($Theme.Reset)" } else { '( )' }
+            $bNameColor = if ($bCur -eq 1) { $Theme.CyanBold } else { $Theme.Bold }
+            $itemCache[$bi * 2 + $bCur] = "  $bPointer $bRadio $bNameColor$($bOpt.Title)$($Theme.Reset)$bPad$bDescCol"
+        }
+    }
+
+    $drawSingle = {
+        $size = Get-GenesisTerminalSize
+        $termW = $size.Width
+        if ($termW -ne $cacheW) {
+            $itemCache = New-Object 'string[]' ($count * 2)
+            $cacheW = $termW
+        }
+
+        $frame = [Collections.Generic.List[string]]::new()
+        if ($HeaderKey) { $frame.Add($hdrLine) }
+        for ($i = 0; $i -lt $count; $i++) {
+            $cacheIdx = $i * 2 + [int]($i -eq $cursor)
+            if (-not $itemCache[$cacheIdx]) { . $buildItem $i }
+            $frame.Add($itemCache[$cacheIdx])
+        }
+        if (-not $footCache[$cursor]) {
+            $roleFooter = Get-GenesisText 'ui.role.footer_label' 'Role preset: {0}' @($Options[$cursor].Id)
+            $footCache[$cursor] = "  $($Theme.CyanBold)$roleFooter$($Theme.Reset) $($Theme.Dim)($hintTxt)$($Theme.Reset)"
+        }
+        $frame.Add($footCache[$cursor])
+        Write-GenesisFrame -Lines $frame.ToArray() -Width $termW -Height $size.Height
+    }
+
+    . $refreshText
+    Reset-GenesisPaint
     [Console]::Write("$esc[?25l$esc[?7l")
     try {
         . $drawSingle
@@ -784,7 +852,8 @@ function Invoke-GenesisSingleSelectMenu {
                             $Options = @(& $RefreshOptions)
                         }
                         $col1Target = & $computeSingleLayout
-                        . $drawSingle $true
+                        . $refreshText
+                        . $drawSingle
                     }
                 }
                 { $_ -in @('SPACE', 'ENTER') } {

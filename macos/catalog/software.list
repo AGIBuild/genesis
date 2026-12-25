@@ -12,9 +12,8 @@ chezmoi          | chezmoi              | base     | brew:chezmoi               
 git              | Git                  | base     | brew:git                                   | formula:git                      | -                                                                       | -                                                          | 分布式版本控制系统
 ripgrep          | ripgrep              | base     | brew:ripgrep                               | formula:ripgrep                  | -                                                                       | -                                                          | 极速代码全文正则搜索命令行工具
 
-# --- .NET Core, Decompiler & Global CLI Tools ---
+# --- .NET Core & Global CLI Tools ---
 dotnet-sdk       | .NET SDK             | dotnet   | cask:dotnet-sdk                            | dotnet-sdk:any                   | -                                                                       | https://dotnet.microsoft.com/download                      | 跨平台 .NET 核心编译与运行时
-ilspy            | ILSpy                | dotnet   | cask:ilspy                                 | app:ILSpy.app                    | -                                                                       | https://github.com/icsharpcode/AvaloniaILSpy/releases      | 开源 .NET 程序集与 NuGet 包反编译查看器
 dotnet-ef        | dotnet-ef            | dotnet   | dotnet-tool:dotnet-ef                      | dotnet-tool:dotnet-ef            | -                                                                       | -                                                      | Entity Framework Core 数据库迁移与脚手架工具
 dotnet-outdated  | dotnet-outdated-tool | dotnet   | dotnet-tool:dotnet-outdated-tool           | dotnet-tool:dotnet-outdated-tool | -                                                                       | -                                                      | 一键扫描与升级解决方案中过期 NuGet 包
 dotnet-counters  | dotnet-counters      | dotnet   | dotnet-tool:dotnet-counters                | dotnet-tool:dotnet-counters      | -                                                                       | -                                                      | .NET 进程 CPU、GC 与线程池实时性能监控工具
@@ -23,10 +22,10 @@ dotnet-dump      | dotnet-dump          | dotnet   | dotnet-tool:dotnet-dump    
 
 # --- AI Coding Agents & Desktop Workbenches ---
 copilot-cli      | GitHub Copilot CLI   | ai       | cask:copilot-cli                           | cmd:copilot                      | -                                                                       | https://github.com/github/copilot-cli/releases         | 终端原生 GitHub Copilot 编程智能体
-cursor           | Cursor               | ai       | cask:cursor                                | app:Cursor.app                   | -                                                                       | https://www.cursor.com/downloads                       | AI 原生代码编辑器
+cursor           | Grok Build           | ai       | cask:grok-build-app                        | app:Grok Build.app               | -                                                                       | https://www.cursor.com/downloads                       | AI 原生代码编辑器
 cursor-cli       | Cursor CLI           | ai       | cask:cursor-cli                            | cmd:cursor-agent                 | -                                                                       | https://cursor.com/docs/cli/installation               | Cursor 命令行编程智能体 (cursor-agent)
 deepseek-harness | DeepSeek Harness     | ai       | cask:deepseek-harness                      | app:DeepSeek Harness.app         | -                                                                       | https://www.deepseek.com/harness/                      | 插件化 AI Agent 桌面工作台
-bionic           | Bionic               | ai       | cask:lm-studio-bionic                      | app:Bionic.app                   | -                                                                       | https://lmstudio.ai/                                   | LM Studio 出品的本地与开源模型 AI Agent 桌面端
+splash           | Splash               | ai       | brew:incoai/tap/splash                     | app:Splash.app                  | -                                                                       | https://github.com/incoai/splash                       | Apple 芯片本地推理引擎（DFlash2 推测解码，兼容 OpenAI/Anthropic API）
 
 # --- Global AI Agent Skills (~/.agents/skills via `npx skills`) ---
 ambitious-ai           | ambitious-ai           | ai-skills | npx-skill:AGIBuild/ambitious-ai#ambitious-ai                         | npx-skill:AGIBuild/ambitious-ai#ambitious-ai                         | - | - | 从深度、高度、广度三维框架重塑复杂任务并深挖落地
@@ -46,7 +45,6 @@ modern-web-guidance    | modern-web-guidance    | ai-skills | npx-skill:GoogleCh
 motion-skills          | motion-skills          | ai-skills | npx-skill:iart-ai/motion-skills#*                                    | npx-skill:iart-ai/motion-skills#*                                    | - | - | 动态图形与视频创作 Skills 套件（Remotion、信息图、数据图表、发布视频与 JS 逐帧动画）
 openmotion             | openmotion             | ai-skills | npx-skill:nexu-io/openmotion#openmotion                              | npx-skill:nexu-io/openmotion#openmotion                              | - | - | 连接 OpenMotion Cloud Studio 创建与编辑视频项目
 ponytail               | ponytail               | ai-skills | npx-skill:DietrichGebert/ponytail#*                                  | npx-skill:DietrichGebert/ponytail#*                                  | - | - | 极简高级工程师模式：以最小代码改动、严格审查与仓库审计解决任务
-ui-ux-pro-max          | ui-ux-pro-max          | ai-skills | npx-skill:nextlevelbuilder/ui-ux-pro-max-skill#ui-ux-pro-max         | npx-skill:nextlevelbuilder/ui-ux-pro-max-skill#ui-ux-pro-max         | - | - | 跨平台 UI/UX 设计智能库（80 套风格、194 套配色、字体搭配与 141 条 UX 准则）
 web-animation-skills   | web-animation-skills   | ai-skills | npx-skill:iart-ai/web-animation-skills#*                             | npx-skill:iart-ai/web-animation-skills#*                             | - | - | 现代 Web 动效 Skills 套件（60fps、GSAP、SVG、Lottie、毛玻璃、微交互与无障碍）
 
 # --- Full-Stack Runtime, Containers, Database, API, Media & Terminal ---

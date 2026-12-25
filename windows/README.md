@@ -109,7 +109,7 @@ Once installed via `install.ps1`, you can invoke `genesis` directly from any ter
 | Role | Focus |
 | :--- | :--- |
 | `fullstack` | `.NET` + Web (`Node.js`/`pnpm`) + DB/API + AI coding agents + core engineering AI Skills |
-| `dotnet` | `.NET SDK`, `Visual Studio Professional`, `ILSpy`, `.NET` global tools, `VS Code`, `DBeaver`, `Bruno`, `Beyond Compare`, and architecture AI Skills |
+| `dotnet` | `.NET SDK`, `Visual Studio Professional`, `.NET` global tools, `VS Code`, `DBeaver`, `Bruno`, `Beyond Compare`, and architecture AI Skills |
 | `frontend` | `Node.js`, `pnpm`, `VS Code`, `Chrome`, `Cursor`, `Copilot CLI`, `modern-web-guidance`, `ambitious-ai`, `find-skills` |
 | `ai-creator` | All AI coding agents & workbenches + `FFmpeg`/`yt-dlp` + **all 19 global `ai-skills`** |
 | `minimal` | `Git`, `ripgrep`, `gh`, `PowerShell`, `jq`, `fzf`, `fd`, `bat` |
@@ -119,9 +119,9 @@ Once installed via `install.ps1`, you can invoke `genesis` directly from any ter
 | Category | Included Highlights |
 | :--- | :--- |
 | `base` | `Git`, `ripgrep` |
-| `dotnet` | `.NET SDK`, `Visual Studio Professional`, `ILSpy`, `dotnet-ef`, `dotnet-outdated`, `dotnet-counters`, `dotnet-trace`, `dotnet-dump` |
-| `ai` | `GitHub Copilot CLI`, `Cursor`, `Cursor CLI`, `DeepSeek Harness`, `Bionic` |
-| `ai-skills` | `ambitious-ai`, `archify`, `book-to-skill`, `dotnet-skills`, `drawio-skill`, `explainer-video-skills`, `ffmpeg-skill`, `find-skills`, `frontend-design`, `humanizer`, `i-have-adhd`, `impeccable`, `last30days`, `modern-web-guidance`, `motion-skills`, `openmotion`, `ponytail`, `ui-ux-pro-max`, `web-animation-skills` |
+| `dotnet` | `.NET SDK`, `Visual Studio Professional`, `dotnet-ef`, `dotnet-outdated`, `dotnet-counters`, `dotnet-trace`, `dotnet-dump` |
+| `ai` | `GitHub Copilot CLI`, `Cursor`, `Cursor CLI`, `DeepSeek Harness` |
+| `ai-skills` | `ambitious-ai`, `archify`, `book-to-skill`, `dotnet-skills`, `drawio-skill`, `explainer-video-skills`, `ffmpeg-skill`, `find-skills`, `frontend-design`, `humanizer`, `i-have-adhd`, `impeccable`, `last30days`, `modern-web-guidance`, `motion-skills`, `openmotion`, `ponytail`, `web-animation-skills` |
 | `dev` | `Node.js`, `pnpm`, `VS Code`, `DBeaver`, `Bruno`, `gh`, `Windows Terminal`, `JetBrainsMono Nerd Font`, `PowerShell`, `Beyond Compare`, `FFmpeg`, `yt-dlp`, `jq`, `fzf`, `fd`, `bat` |
 | `personal` | `1Password`, `Microsoft PowerToys`, `Google Chrome`, `NetEase Music` |
 
